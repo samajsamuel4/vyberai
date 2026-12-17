@@ -308,7 +308,9 @@ export function ChatPanel({
                           </ul>
                         </div>
                         <a
-                          className="rec-cta"
+                          className={
+                            index === 0 ? 'rec-cta rec-cta-primary' : 'rec-cta rec-cta-secondary'
+                          }
                           href={buildOutboundHref(rec.product.id)}
                           target="_blank"
                           rel="noopener noreferrer sponsored"
@@ -324,7 +326,9 @@ export function ChatPanel({
                             })
                           }
                         >
-                          <span>Pozrieť na Alza.sk</span>
+                          <span>
+                            {index === 0 ? 'Najlepší tip na Alza.sk' : 'Pozrieť na Alza.sk'}
+                          </span>
                           <span className="rec-aff">affiliate</span>
                         </a>
                       </div>
