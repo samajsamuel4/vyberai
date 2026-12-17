@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { handleChatApi, type ChatApiBody } from './server/chat-api'
+import { resolveOutbound } from './server/outbound'
 import {
   BodyTooLargeError,
   InvalidJsonError,
@@ -34,6 +35,22 @@ function chatApiPlugin(): Plugin {
 
         if (url === '/api/status' && nodeReq.method === 'GET') {
           sendJson(nodeRes, 200, getPublicStatus())
+          return
+        }
+
+        if (url === '/api/out' && nodeReq.method === 'GET') {
+          const full = new URL(req.url || '/api/out', 'http://127.0.0.1')
+          const result = resolveOutbound(full.searchParams.get('id'))
+          if (!result.ok) {
+            sendJson(nodeRes, result.status, { error: result.error })
+            return
+          }
+          nodeRes.writeHead(302, {
+            Location: result.destination,
+            'Cache-Control': 'private, no-store',
+            'Referrer-Policy': 'no-referrer',
+          })
+          nodeRes.end()
           return
         }
 

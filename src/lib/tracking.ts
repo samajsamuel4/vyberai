@@ -22,11 +22,15 @@ export type RecommendationsShownEvent = {
   at: string
 }
 
+export type OutboundClickSource = 'chat' | 'compare' | 'landing'
+
 export type OutboundClickEvent = {
   type: 'outbound_click'
   productId: string
   category: string
   rank: number
+  /** Where the Alza CTA was shown — older events omit this. */
+  source?: OutboundClickSource
   at: string
 }
 
@@ -49,7 +53,11 @@ export type AnalyticsSummary = {
   recommendationsShown: number
   outboundClicks: number
   shareClicks: number
+  /** outbound / recommendationsShown as 0–100, null when no tip impressions */
+  tipToClickRate: number | null
   byPath: Record<string, number>
+  byProductClicks: Record<string, number>
+  byOutboundSource: Record<string, number>
   recent: AnalyticsEvent[]
 }
 
@@ -140,12 +148,14 @@ export function trackOutboundClick(input: {
   productId: string
   category: string
   rank: number
+  source?: OutboundClickSource
 }): void {
   push({
     type: 'outbound_click',
     productId: input.productId,
     category: input.category,
     rank: input.rank,
+    ...(input.source ? { source: input.source } : {}),
     at: new Date().toISOString(),
   })
 }
@@ -160,12 +170,13 @@ export function trackShareClick(path: string): void {
 
 /** Back-compat wrapper used by existing CTA buttons. */
 export function trackAffiliateClick(
-  event: Omit<AffiliateClickEvent, 'at'>,
+  event: Omit<AffiliateClickEvent, 'at'> & { source?: OutboundClickSource },
 ): void {
   trackOutboundClick({
     productId: event.productId,
     category: event.category,
     rank: event.rank,
+    source: event.source,
   })
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
@@ -183,6 +194,8 @@ export function getAnalyticsEvents(): AnalyticsEvent[] {
 export function getAnalyticsSummary(): AnalyticsSummary {
   const events = readEvents()
   const byPath: Record<string, number> = {}
+  const byProductClicks: Record<string, number> = {}
+  const byOutboundSource: Record<string, number> = {}
   let pageViews = 0
   let chatStarts = 0
   let recommendationsShown = 0
@@ -203,6 +216,11 @@ export function getAnalyticsSummary(): AnalyticsSummary {
         break
       case 'outbound_click':
         outboundClicks += 1
+        byProductClicks[e.productId] = (byProductClicks[e.productId] || 0) + 1
+        {
+          const src = e.source || 'unknown'
+          byOutboundSource[src] = (byOutboundSource[src] || 0) + 1
+        }
         break
       case 'share_click':
         shareClicks += 1
@@ -210,13 +228,21 @@ export function getAnalyticsSummary(): AnalyticsSummary {
     }
   }
 
+  const tipToClickRate =
+    recommendationsShown > 0
+      ? Math.round((outboundClicks / recommendationsShown) * 1000) / 10
+      : null
+
   return {
     pageViews,
     chatStarts,
     recommendationsShown,
     outboundClicks,
     shareClicks,
+    tipToClickRate,
     byPath,
+    byProductClicks,
+    byOutboundSource,
     recent: events.slice(-40).reverse(),
   }
 }
