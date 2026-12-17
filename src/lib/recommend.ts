@@ -231,6 +231,7 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
     }
   }
   // Bare "800 €" as ceiling — but not when the number is an od/min/aspoň floor.
+  // If the first euro amount is a floor, stop (do not grab a later price as max).
   if (maxBudget == null) {
     const bareMaxRe = /(\d{2,5})\s*(?:€|euros?|eur)/g
     let bareHit: RegExpExecArray | null
@@ -238,7 +239,7 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
       const value = Number(bareHit[1])
       if (value < 20 || value > 10000) continue
       const before = n.slice(0, bareHit.index).replace(/\s+$/, '')
-      if (/(?:^|[^a-z])(?:od|min|aspon)$/i.test(before)) continue
+      if (/(?:^|[^a-z])(?:od|min|aspon)$/i.test(before)) break
       maxBudget = value
       break
     }
