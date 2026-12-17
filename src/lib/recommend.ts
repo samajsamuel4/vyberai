@@ -104,6 +104,9 @@ const TAG_KEYWORDS: { tag: string; words: string[] }[] = [
   { tag: 'gaming', words: ['gaming', 'herny', 'herný', 'hry', 'hrať', 'hrat', 'esport'] },
   { tag: 'fotenie', words: ['foto', 'foťák', 'fotak', 'kamera', 'fotenie', 'leica'] },
   { tag: 'anc', words: ['anc', 'hluk', 'potlačen', 'potlacen', 'noise cancell', 'noise-canc'] },
+  // Panel tech — also category cues for TV; as tags they narrow “OLED televízor” past clarify.
+  { tag: 'oled', words: ['oled'] },
+  { tag: 'qled', words: ['qled'] },
   {
     tag: 'budget',
     words: ['lacny', 'lacný', 'lacne', 'lacné', 'lacno', 'lacnú', 'najlacnej', 'rozumn', 'lacnej'],
@@ -330,6 +333,8 @@ const USE_CASE_FOCUS_TAGS = [
   'gaming',
   'fotenie',
   'anc',
+  'oled',
+  'qled',
   'skola',
   'student',
   'office',
@@ -520,6 +525,12 @@ function reasonFor(product: Product, intent: ParsedIntent): string {
   if (intent.tags.includes('anc') && product.tags.includes('anc')) {
     parts.push('má ANC / potlačenie hluku')
   }
+  if (intent.tags.includes('oled') && product.tags.includes('oled')) {
+    parts.push('OLED panel')
+  }
+  if (intent.tags.includes('qled') && product.tags.includes('qled')) {
+    parts.push('QLED panel')
+  }
   if (intent.tags.includes('lehky') && product.tags.includes('lehky')) {
     parts.push('ľahký na nosenie')
   }
@@ -612,6 +623,12 @@ function scoreProduct(product: Product, intent: ParsedIntent): number {
   if (intent.tags.includes('anc') && !product.tags.includes('anc')) {
     score -= 10
   }
+  if (intent.tags.includes('oled') && !product.tags.includes('oled')) {
+    score -= 12
+  }
+  if (intent.tags.includes('qled') && !product.tags.includes('qled')) {
+    score -= 10
+  }
 
   for (const brand of intent.brands) {
     if (product.brand.toLowerCase() === brand) score += 24
@@ -682,6 +699,8 @@ function buildRecommendText(intent: ParsedIntent, recs: Recommendation[]): strin
   if (intent.tags.includes('gaming')) useBits.push('hry')
   if (intent.tags.includes('fotenie')) useBits.push('fotenie')
   if (intent.tags.includes('anc')) useBits.push('ANC')
+  if (intent.tags.includes('oled')) useBits.push('OLED')
+  if (intent.tags.includes('qled')) useBits.push('QLED')
   const useBit = useBits.length ? ` (${useBits.join(', ')})` : ''
 
   const top = recs[0]
@@ -733,14 +752,16 @@ export function adviseUser(
 
   let picks = diversify(scored, 3)
 
-  // If user asked for gaming and we have gaming hits, prefer those first
-  if (intent.tags.includes('gaming')) {
-    const gaming = diversify(
-      scored.filter((r) => r.product.tags.includes('gaming')),
+  // Prefer matching focus tags when the catalog has them (gaming / OLED / QLED / …)
+  for (const focus of ['gaming', 'oled', 'qled'] as const) {
+    if (!intent.tags.includes(focus)) continue
+    const focused = diversify(
+      scored.filter((r) => r.product.tags.includes(focus)),
       3,
     )
-    if (gaming.length > 0) {
-      picks = gaming
+    if (focused.length > 0) {
+      picks = focused
+      break
     }
   }
 
