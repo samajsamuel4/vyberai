@@ -8,6 +8,7 @@ import {
   DEFAULT_TITLE,
   applyHomeJsonLd,
   applyPageMeta,
+  clearBreadcrumbJsonLd,
   clearFaqJsonLd,
 } from '../lib/seo'
 import { trackPageView } from '../lib/tracking'
@@ -29,6 +30,7 @@ export function HomePage() {
     })
     applyHomeJsonLd()
     clearFaqJsonLd()
+    clearBreadcrumbJsonLd()
     trackPageView('/')
     void fetch('/api/status')
       .then((r) => (r.ok ? r.json() : null))

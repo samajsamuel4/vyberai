@@ -22,6 +22,7 @@ function metaForPath(urlPath: string): PageMeta {
       title: DEFAULT_TITLE,
       description: DEFAULT_DESCRIPTION,
       path: '/',
+      websiteJsonLd: true,
     }
   }
   if (urlPath === '/pohyby') {
@@ -40,12 +41,15 @@ function metaForPath(urlPath: string): PageMeta {
       title: `${landing.title} — VyberAI tipy | Alza.sk`,
       description: landing.metaDescription,
       path: `/${landing.slug}`,
+      faq: landing.faq,
+      breadcrumbTitle: landing.title,
     }
   }
   return {
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
     path: '/',
+    websiteJsonLd: true,
   }
 }
 
@@ -53,7 +57,11 @@ async function main() {
   const indexPath = path.join(dist, 'index.html')
   const baseHtml = await readFile(indexPath, 'utf8')
 
-  // Homepage stays at dist/index.html with default meta (already in index.html).
+  // Home + category landings get crawler-visible JSON-LD in static HTML.
+  const homeHtml = injectHtmlMeta(baseHtml, metaForPath('/'))
+  await writeFile(indexPath, homeHtml, 'utf8')
+  console.log('spa-fallback: /index.html')
+
   const paths = ['/pohyby', ...CATEGORY_LANDINGS.map((l) => `/${l.slug}`)]
 
   for (const urlPath of paths) {
