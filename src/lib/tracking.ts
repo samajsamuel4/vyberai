@@ -43,9 +43,11 @@ export type ShareClickEvent = {
 /** One assistant reply after a user turn — no chat text / PII. */
 export type ChatOutcomeEvent = {
   type: 'chat_outcome'
-  kind: 'recommend' | 'clarify'
+  kind: 'recommend' | 'clarify' | 'error'
   tipCount: number
   mode: 'llm' | 'fallback' | 'unknown'
+  /** Present when kind === 'error' (e.g. API rate limit). */
+  error?: 'rate_limit'
   at: string
 }
 
@@ -66,7 +68,8 @@ export type AnalyticsSummary = {
   chatReplies: number
   chatRecommends: number
   chatClarifies: number
-  /** clarify / replies as 0–100, null when no outcomes yet */
+  chatErrors: number
+  /** clarify / (recommend + clarify) as 0–100 — excludes API errors. Null when none. */
   clarifyRate: number | null
   /**
    * Tip CTA clicks (chat/compare; excludes landing) per recommendations_shown batch.
@@ -194,11 +197,23 @@ export function trackShareClick(path: string): void {
   })
 }
 
-/** Track whether a chat turn produced tips or asked for clarification. No message text. */
+/** Track whether a chat turn produced tips, asked for clarification, or errored. No message text. */
 export function trackChatOutcome(input: {
   tipCount: number
   mode?: 'llm' | 'fallback' | null
+  error?: 'rate_limit' | null
 }): void {
+  if (input.error === 'rate_limit') {
+    push({
+      type: 'chat_outcome',
+      kind: 'error',
+      tipCount: 0,
+      mode: input.mode === 'llm' || input.mode === 'fallback' ? input.mode : 'unknown',
+      error: 'rate_limit',
+      at: new Date().toISOString(),
+    })
+    return
+  }
   const tipCount = Math.max(0, Math.min(3, Math.floor(input.tipCount)))
   push({
     type: 'chat_outcome',
@@ -248,6 +263,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
   let chatReplies = 0
   let chatRecommends = 0
   let chatClarifies = 0
+  let chatErrors = 0
 
   for (const e of events) {
     switch (e.type) {
@@ -281,8 +297,11 @@ export function getAnalyticsSummary(): AnalyticsSummary {
       case 'chat_outcome':
         chatReplies += 1
         if (e.kind === 'recommend') chatRecommends += 1
-        else chatClarifies += 1
-        byChatMode[e.mode] = (byChatMode[e.mode] || 0) + 1
+        else if (e.kind === 'clarify') chatClarifies += 1
+        else chatErrors += 1
+        if (e.kind !== 'error') {
+          byChatMode[e.mode] = (byChatMode[e.mode] || 0) + 1
+        }
         break
     }
   }
@@ -292,9 +311,10 @@ export function getAnalyticsSummary(): AnalyticsSummary {
       ? Math.round((tipOutboundClicks / recommendationsShown) * 1000) / 10
       : null
 
+  const adviseTurns = chatRecommends + chatClarifies
   const clarifyRate =
-    chatReplies > 0
-      ? Math.round((chatClarifies / chatReplies) * 1000) / 10
+    adviseTurns > 0
+      ? Math.round((chatClarifies / adviseTurns) * 1000) / 10
       : null
 
   return {
@@ -306,6 +326,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
     chatReplies,
     chatRecommends,
     chatClarifies,
+    chatErrors,
     clarifyRate,
     tipToClickRate,
     byPath,

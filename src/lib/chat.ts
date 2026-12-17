@@ -16,6 +16,8 @@ export type ChatMessage = {
   /** Shown when using sample/rule-based engine */
   sampleNote?: string
   mode?: 'llm' | 'fallback'
+  /** Set when the reply is an API error, not a real clarify/recommend turn */
+  error?: 'rate_limit'
 }
 
 export function createGreeting(): ChatMessage {
@@ -79,6 +81,7 @@ export async function respondToUser(
           data?.error?.trim() ||
           'Príliš veľa požiadaviek. Skús to znova o chvíľu.',
         mode: 'fallback',
+        error: 'rate_limit',
       }
     }
 

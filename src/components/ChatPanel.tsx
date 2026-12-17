@@ -172,6 +172,7 @@ export function ChatPanel({
       trackChatOutcome({
         tipCount: tipIds.length,
         mode: withShare.mode,
+        error: withShare.error,
       })
       if (tipIds.length) {
         trackRecommendationsShown(tipIds)

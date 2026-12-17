@@ -24,9 +24,13 @@ function labelFor(e: AnalyticsEvent): string {
     case 'share_click':
       return `Zdieľanie tipov · ${e.path}`
     case 'chat_outcome':
-      return e.kind === 'recommend'
-        ? `Chat tipy (${e.tipCount}, ${e.mode})`
-        : `Chat upresnenie (${e.mode})`
+      if (e.kind === 'recommend') {
+        return `Chat tipy (${e.tipCount}, ${e.mode})`
+      }
+      if (e.kind === 'error') {
+        return `Chat chyba (${e.error || 'error'})`
+      }
+      return `Chat upresnenie (${e.mode})`
   }
 }
 
@@ -152,6 +156,10 @@ export function MovementsPage() {
           <li>
             <strong>{summary.chatClarifies}</strong>
             <span>upresnenia</span>
+          </li>
+          <li>
+            <strong>{summary.chatErrors}</strong>
+            <span>chat chyby</span>
           </li>
           <li>
             <strong>
