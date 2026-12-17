@@ -1201,8 +1201,33 @@
   line-height: 1.5;
 }
 
-.sample-ask {
+.sample-actions {
   align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.1rem;
+  margin-top: 0.15rem;
+}
+
+.sample-out {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.88rem;
+  padding: 0;
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--stroke) 90%, transparent);
+}
+
+.sample-out:hover {
+  color: var(--accent);
+  border-bottom-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.sample-ask {
   appearance: none;
   border: 0;
   background: transparent;

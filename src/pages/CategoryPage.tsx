@@ -7,6 +7,7 @@ import {
   getLandingBySlug,
   relatedLandings,
 } from '../data/landings'
+import { buildOutboundHref } from '../lib/affiliate'
 import {
   applyBreadcrumbJsonLd,
   applyFaqJsonLd,
@@ -14,7 +15,7 @@ import {
   clearBreadcrumbJsonLd,
   clearFaqJsonLd,
 } from '../lib/seo'
-import { trackPageView } from '../lib/tracking'
+import { trackAffiliateClick, trackPageView } from '../lib/tracking'
 
 function formatPrice(eur: number): string {
   return new Intl.NumberFormat('sk-SK', {
@@ -166,7 +167,7 @@ export function CategoryPage() {
               Ukážky z katalógu
             </h2>
             <ul className="sample-list">
-              {samples.map((p) => (
+              {samples.map((p, sampleIndex) => (
                 <li key={p.id} className="sample-item">
                   <div className="sample-meta">
                     <span className="sample-cat">
@@ -178,18 +179,39 @@ export function CategoryPage() {
                     </span>
                     <p className="sample-summary">{p.summary}</p>
                   </div>
-                  <button
-                    type="button"
-                    className="sample-ask"
-                    disabled={chatUi.busy}
-                    onClick={() =>
-                      startWithPrompt(
-                        `${p.name} alebo podobné do ${p.priceEur + 50} €`,
-                      )
-                    }
-                  >
-                    Spýtať sa na podobné
-                  </button>
+                  <div className="sample-actions">
+                    <a
+                      className="sample-out"
+                      href={buildOutboundHref(p.id)}
+                      target="_blank"
+                      rel="noopener noreferrer sponsored"
+                      onClick={() =>
+                        trackAffiliateClick({
+                          productId: p.id,
+                          productName: p.name,
+                          category: p.category,
+                          priceEur: p.priceEur,
+                          affiliateUrl: buildOutboundHref(p.id),
+                          rank: sampleIndex + 1,
+                          source: 'landing',
+                        })
+                      }
+                    >
+                      Pozrieť na Alza.sk
+                    </a>
+                    <button
+                      type="button"
+                      className="sample-ask"
+                      disabled={chatUi.busy}
+                      onClick={() =>
+                        startWithPrompt(
+                          `${p.name} alebo podobné do ${p.priceEur + 50} €`,
+                        )
+                      }
+                    >
+                      Spýtať sa na podobné
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
