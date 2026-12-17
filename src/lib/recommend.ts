@@ -232,10 +232,14 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
     }
   }
 
-  const minMatch = n.match(/(?:od|min|aspon)\s*(\d{2,5})\s*(?:€|eur|e)?/)
+  // Price floor only — ignore RAM/storage/Hz (“aspoň 32 GB”, “od 144 Hz”).
+  const minMatch = n.match(
+    /(?:od|min|aspon)\s*(\d{2,5})\s*(?:€|eur|e)?(?!\s*(?:gb|g\.?b|tb|hz|mhz|ghz|ram|ssd|palc|inch|core|vlakien))/,
+  )
   if (minMatch) {
     const value = Number(minMatch[1])
-    if (value >= 20 && value <= 10000) minBudget = value
+    // Euro floors are usually ≥50; tiny numbers are almost always specs.
+    if (value >= 50 && value <= 10000) minBudget = value
   }
 
   return { maxBudget, minBudget }
@@ -613,16 +617,16 @@ function scoreProduct(product: Product, intent: ParsedIntent): number {
     score -= 10
   }
 
-  // "lacný herný …" (budget + gaming, no numeric floor/cap): prefer cheaper gaming SKUs
+  // "lacný herný …" (budget + gaming, no max cap): prefer cheaper gaming SKUs
   // without tagging mid-tier gaming laptops as everyday `budget` (that misroutes lacný notebook).
-  // Skip when minBudget is set — a floor means "at least this much", not "as cheap as possible".
-  // Strong enough to beat review/theme bias toward pricier TUF/Pavilion.
+  // Still apply when a min floor is set — but only to products that meet it (under-floor
+  // picks keep the minBudget penalty and must not get this discount).
   if (
     intent.tags.includes('budget') &&
     intent.tags.includes('gaming') &&
     intent.maxBudget == null &&
-    intent.minBudget == null &&
-    product.tags.includes('gaming')
+    product.tags.includes('gaming') &&
+    (intent.minBudget == null || product.priceEur >= intent.minBudget)
   ) {
     score += Math.max(0, Math.round((1000 - product.priceEur) / 10))
   }
