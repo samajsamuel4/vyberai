@@ -232,14 +232,20 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
     }
   }
 
-  // Price floor only — ignore RAM/storage/Hz (“aspoň 32 GB”, “od 144 Hz”).
-  const minMatch = n.match(
-    /(?:od|min|aspon)\s*(\d{2,5})\s*(?:€|eur|e)?(?!\s*(?:gb|g\.?b|tb|hz|mhz|ghz|ram|ssd|palc|inch|core|vlakien))/,
-  )
-  if (minMatch) {
-    const value = Number(minMatch[1])
-    // Euro floors are usually ≥50; tiny numbers are almost always specs.
-    if (value >= 50 && value <= 10000) minBudget = value
+  // Price floors: every od/min/aspoň + full number (digit boundary — no 512→51).
+  // Skip storage/freq specs; keep “od 800 ssd”. Last valid floor wins.
+  const minRe = /(?:od|min|aspon)\s*(\d{2,5})(?!\d)/g
+  let minHit: RegExpExecArray | null
+  while ((minHit = minRe.exec(n)) !== null) {
+    const value = Number(minHit[1])
+    if (value < 20 || value > 10000) continue
+    const after = n.slice(minHit.index + minHit[0].length).replace(/^\s+/, '')
+    if (/^(?:€|eur|e)\b/i.test(after)) {
+      minBudget = value
+      continue
+    }
+    if (/^(?:gb|g\.?b|tb|hz|mhz|ghz)\b/i.test(after)) continue
+    minBudget = value
   }
 
   return { maxBudget, minBudget }
