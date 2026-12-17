@@ -217,7 +217,14 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
 
   const isCurrency = (after: string) => /^(?:€|euros?|eur|e)(?![a-z0-9])/i.test(after)
   const isSpecUnit = (after: string, value: number) => {
-    if (/^(?:gb|g\.?b|tb|hz|mhz|ghz|mp|mpx|palc|inch)\b/i.test(after)) return true
+    // Capacity/freq/size + non-price quantities (warranty, delivery, inches inflection).
+    if (
+      /^(?:gb|g\.?b|tb|hz|mhz|ghz|mp|mpx|palc\w*|inch|mesiac\w*|mes\.?|dn[iy]\w*|den\b|rok\w*|ks\b|kus\w*|core|jadier|watt|w\b|kg)\b/i.test(
+        after,
+      )
+    ) {
+      return true
+    }
     // “aspoň 512 ssd/ram” is capacity; “od 800 ssd” stays a euro amount.
     if (/^(?:ssd|ram)\b/i.test(after) && STORAGE_CAP.has(value)) return true
     return false
@@ -243,8 +250,9 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
   }
   const minBudget = minCurrency ?? minBare
 
-  // Keyword ceilings: scan all hits, skip specs (e.g. najviac 16 GB → later do 1000).
-  let maxBudget: number | null = null
+  // Keyword ceilings: skip non-price units; prefer €-marked over bare (e.g. do 24 mesiacov → do 1000 €).
+  let maxCurrency: number | null = null
+  let maxBare: number | null = null
   const maxRe =
     /(?:lacnejsi[ea]?|lacnejsie|cheaper)\s*(?:nez|než|than)?\s*(\d{2,5})(?!\d)|(?:najviac|maximalne|max\.?|do\s*cca|do|max|pod|budget|rozpocet|za|nez|než)\s*(\d{2,5})(?!\d)/g
   let maxHit: RegExpExecArray | null
@@ -252,9 +260,13 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
     const value = Number(maxHit[1] ?? maxHit[2])
     const after = n.slice(maxHit.index + maxHit[0].length).replace(/^\s+/, '')
     if (!isPriceNumber(value, after)) continue
-    maxBudget = value
-    break
+    if (isCurrency(after)) {
+      maxCurrency = value
+      break
+    }
+    if (maxBare == null) maxBare = value
   }
+  let maxBudget: number | null = maxCurrency ?? maxBare
 
   // Bare "800 €" (currency required). Skip floor amounts. If a real price floor exists,
   // require a ceiling cue before the amount (not a later product price).
