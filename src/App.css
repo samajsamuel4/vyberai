@@ -542,8 +542,8 @@
 
 .rec-cta-secondary {
   background: transparent;
-  color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--stroke) 85%, transparent);
 }
 
 .rec-cta-secondary:hover {
@@ -703,8 +703,8 @@
   padding: 0.4rem 0.65rem;
   border-radius: 0.35rem;
   background: transparent;
-  color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--stroke) 85%, transparent);
   text-decoration: none;
   font-weight: 700;
   font-size: 0.78rem;
