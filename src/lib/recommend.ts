@@ -385,7 +385,7 @@ function resolveIntentFromHistory(
   let minBudget: number | null = null
   let brands: string[] = []
   let tags: string[] = []
-  const tokens: string[] = []
+  let tokens: string[] = []
 
   for (const turn of turns) {
     if (turn.hardCategories.length > 0) {
@@ -445,29 +445,35 @@ function resolveIntentFromHistory(
     }
   }
 
-  // Panel tags from the most recent relevant turn that named a panel.
-  // When the resolved intent is TV, ignore panel words from non-TV turns
-  // (e.g. “OLED telefón” must not replace an earlier “OLED televízor”).
+  // Panel tags: walk forward with running category. Accept a panel mention only
+  // when the category *after that turn* is TV (for TV intents) — bare “QLED”
+  // while still on telefón must not overwrite an earlier TV panel.
   const PANEL_TAGS = ['oled', 'qled'] as const
   let panelsFromLastPanelTurn: string[] = []
-  for (let i = turns.length - 1; i >= 0; i -= 1) {
-    const turn = turns[i]
+  let runningCats: ProductCategory[] = []
+  for (const turn of turns) {
+    if (turn.hardCategories.length > 0) {
+      runningCats = turn.hardCategories
+    } else if (runningCats.length === 0 && turn.categories.length > 0) {
+      runningCats = turn.categories
+    }
     const panels = turn.tags.filter((t) =>
       (PANEL_TAGS as readonly string[]).includes(t),
     )
     if (panels.length === 0) continue
-    if (categories.includes('tv')) {
-      const turnCats =
-        turn.hardCategories.length > 0 ? turn.hardCategories : turn.categories
-      if (!turnCats.includes('tv')) continue
-    }
+    if (categories.includes('tv') && !runningCats.includes('tv')) continue
     panelsFromLastPanelTurn = panels
-    break
   }
   tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
   for (const t of panelsFromLastPanelTurn) {
     if (!tags.includes(t)) tags.push(t)
   }
+  // Drop ignored panel tokens so they cannot bias text-overlap / review themes.
+  const keptPanels = new Set(panelsFromLastPanelTurn)
+  tokens = tokens.filter(
+    (t) =>
+      !(PANEL_TAGS as readonly string[]).includes(t) || keptPanels.has(t),
+  )
 
   return {
     categories,
