@@ -125,7 +125,7 @@ alzaPath: 'dell-inspiron-14',
     description:
       'Lenovo LOQ 15 je cenovo dostupný herný tip: dedikovaná NVIDIA RTX, 16 GB RAM, 512 GB SSD a 15,6" 144 Hz IPS. Chladenie zvládne dlhšie session; notebook je ťažší než office ultrabook. Dobrý kompromis cena/výkon do 900 € na hry aj školské 3D.',
     specs: ['15,6" 144 Hz IPS', 'RTX grafika', '16 GB RAM', '512 GB SSD'],
-    tags: ['gaming', 'hry', 'grafika', 'vykon', 'rtx', 'budget'],
+    tags: ['gaming', 'hry', 'grafika', 'vykon', 'rtx'],
     reviews: {
       rating: 4.3,
       count: 980,
