@@ -445,18 +445,24 @@ function resolveIntentFromHistory(
     }
   }
 
-  // Panel tags from the most recent turn that named a panel (not a union of all).
-  // OLED→QLED→“do 1500” keeps qled only; “OLED alebo QLED”→budget keeps both.
+  // Panel tags from the most recent relevant turn that named a panel.
+  // When the resolved intent is TV, ignore panel words from non-TV turns
+  // (e.g. “OLED telefón” must not replace an earlier “OLED televízor”).
   const PANEL_TAGS = ['oled', 'qled'] as const
   let panelsFromLastPanelTurn: string[] = []
   for (let i = turns.length - 1; i >= 0; i -= 1) {
-    const panels = turns[i].tags.filter((t) =>
+    const turn = turns[i]
+    const panels = turn.tags.filter((t) =>
       (PANEL_TAGS as readonly string[]).includes(t),
     )
-    if (panels.length > 0) {
-      panelsFromLastPanelTurn = panels
-      break
+    if (panels.length === 0) continue
+    if (categories.includes('tv')) {
+      const turnCats =
+        turn.hardCategories.length > 0 ? turn.hardCategories : turn.categories
+      if (!turnCats.includes('tv')) continue
     }
+    panelsFromLastPanelTurn = panels
+    break
   }
   tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
   for (const t of panelsFromLastPanelTurn) {
