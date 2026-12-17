@@ -92,6 +92,7 @@ function metaForPath(urlPath: string): PageMeta {
       title: DEFAULT_TITLE,
       description: DEFAULT_DESCRIPTION,
       path: '/',
+      websiteJsonLd: true,
     }
   }
   if (urlPath === '/pohyby') {
@@ -110,6 +111,8 @@ function metaForPath(urlPath: string): PageMeta {
       title: `${landing.title} — VyberAI tipy | Alza.sk`,
       description: landing.metaDescription,
       path: `/${landing.slug}`,
+      faq: landing.faq,
+      breadcrumbTitle: landing.title,
     }
   }
   return {
