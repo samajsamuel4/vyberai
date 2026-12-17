@@ -6,7 +6,7 @@ import {
   respondToUser,
   type ChatMessage,
 } from '../lib/chat'
-import type { Recommendation } from '../lib/recommend'
+import { buildClarifyChips, type Recommendation } from '../lib/recommend'
 import {
   trackAffiliateClick,
   trackChatStart,
@@ -232,14 +232,36 @@ export function ChatPanel({
     }
   }
 
-  const lastRecs = [...messages]
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+  const lastAssistant = [...messages]
     .reverse()
-    .find((m) => m.recommendations && m.recommendations.length > 0)
-  const shareQuery = lastRecs?.shareQuery?.trim() || ''
+    .find((m) => m.role === 'assistant' && m.id !== 'greet')
+  const latestHasRecs = Boolean(
+    lastAssistant?.recommendations && lastAssistant.recommendations.length > 0,
+  )
+  // Prefer the latest recommend for share/follow-ups; fall back to any earlier tips.
+  const lastRecs = latestHasRecs
+    ? lastAssistant
+    : [...messages]
+        .reverse()
+        .find((m) => m.recommendations && m.recommendations.length > 0)
+  const shareQuery =
+    lastRecs?.shareQuery?.trim() ||
+    (latestHasRecs ? lastUser?.text.trim() || '' : '')
   const followUps =
-    lastRecs?.recommendations && shareQuery
-      ? followUpChips(shareQuery, lastRecs.recommendations)
+    latestHasRecs && lastAssistant?.recommendations && shareQuery
+      ? followUpChips(shareQuery, lastAssistant.recommendations)
       : []
+
+  const awaitingClarify = Boolean(lastUser) && Boolean(lastAssistant) && !latestHasRecs
+  const priorForChips = messages
+    .filter((m) => m.role === 'user' && m !== lastUser)
+    .map((m) => m.text)
+    .slice(-6)
+  const clarifyChips = awaitingClarify && lastUser
+    ? buildClarifyChips(lastUser.text, priorForChips)
+    : []
+  const starterChips = clarifyChips.length > 0 ? clarifyChips : suggestions
 
   return (
     <section
@@ -379,12 +401,15 @@ export function ChatPanel({
         </div>
       )}
 
-      <div className="suggestions" aria-label="Rýchle tipy">
-        {suggestions.map((s, i) => (
+      <div
+        className="suggestions"
+        aria-label={clarifyChips.length > 0 ? 'Doplniť požiadavku' : 'Rýchle tipy'}
+      >
+        {starterChips.map((s, i) => (
           <button
             key={s}
             type="button"
-            className="chip"
+            className={`chip${clarifyChips.length > 0 ? ' chip-follow' : ''}`}
             style={{ animationDelay: `${0.05 * i}s` }}
             disabled={busy}
             onClick={() => void send(s, 'suggestion')}
