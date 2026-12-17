@@ -613,13 +613,15 @@ function scoreProduct(product: Product, intent: ParsedIntent): number {
     score -= 10
   }
 
-  // "lacný herný …" (budget + gaming, no numeric cap): prefer cheaper gaming SKUs
+  // "lacný herný …" (budget + gaming, no numeric floor/cap): prefer cheaper gaming SKUs
   // without tagging mid-tier gaming laptops as everyday `budget` (that misroutes lacný notebook).
+  // Skip when minBudget is set — a floor means "at least this much", not "as cheap as possible".
   // Strong enough to beat review/theme bias toward pricier TUF/Pavilion.
   if (
     intent.tags.includes('budget') &&
     intent.tags.includes('gaming') &&
     intent.maxBudget == null &&
+    intent.minBudget == null &&
     product.tags.includes('gaming')
   ) {
     score += Math.max(0, Math.round((1000 - product.priceEur) / 10))
