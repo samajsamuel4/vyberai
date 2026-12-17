@@ -7,6 +7,7 @@ import {
   type ChatMessage,
 } from '../lib/chat'
 import type { Recommendation } from '../lib/recommend'
+import { buildOutboundHref } from '../lib/affiliate'
 import {
   trackAffiliateClick,
   trackChatStart,
@@ -308,7 +309,7 @@ export function ChatPanel({
                         </div>
                         <a
                           className="rec-cta"
-                          href={rec.affiliateUrl}
+                          href={buildOutboundHref(rec.product.id)}
                           target="_blank"
                           rel="noopener noreferrer sponsored"
                           onClick={() =>
@@ -317,7 +318,7 @@ export function ChatPanel({
                               productName: rec.product.name,
                               category: rec.product.category,
                               priceEur: rec.product.priceEur,
-                              affiliateUrl: rec.affiliateUrl,
+                              affiliateUrl: buildOutboundHref(rec.product.id),
                               rank: index + 1,
                               source: 'chat',
                             })

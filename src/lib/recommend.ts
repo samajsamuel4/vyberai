@@ -4,7 +4,7 @@ import {
   type Product,
   type ProductCategory,
 } from '../data/catalog'
-import { buildAffiliateUrl } from './affiliate'
+import { buildOutboundHref } from './affiliate'
 
 export type Recommendation = {
   product: Product
@@ -720,7 +720,8 @@ export function adviseUser(
       product,
       score: scoreProduct(product, intent),
       reason: reasonFor(product, intent),
-      affiliateUrl: buildAffiliateUrl(product.alzaPath),
+      // Same-origin /api/out — server stamps AFFILIATE_ID (works offline too).
+      affiliateUrl: buildOutboundHref(product.id),
     }))
     .filter((r) => r.score >= MIN_RECOMMEND_SCORE)
     .sort(
@@ -759,7 +760,7 @@ export function adviseUser(
             product.priceEur <= intent.maxBudget!
               ? reasonFor(product, intent)
               : `najbližší tip v kategórii — ${product.priceEur} € (nad ${intent.maxBudget} €)`,
-          affiliateUrl: buildAffiliateUrl(product.alzaPath),
+          affiliateUrl: buildOutboundHref(product.id),
         }))
         return {
           kind: 'recommend',

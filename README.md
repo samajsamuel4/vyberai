@@ -30,4 +30,4 @@ V Cursor Apps nastav `OPENAI_API_KEY` a `AFFILIATE_ID`. Bez kľúčov ostáva uk
 
 ## Affiliate ID
 
-`AFFILIATE_ID` sa číta **len na serveri** (`server/affiliate.ts`) pri skladaní odkazov v `/api/chat` a pri redirecte `/api/out?id=<productId>` (allowlist z katalógu — žiadny open redirect). Do client bundle sa nevkladá. Bez hodnoty ostáva placeholder `idp=AFFILIATE_ID` (odkaz stále funguje na Alza, ale bez partner atribúcie).
+`AFFILIATE_ID` sa číta **len na serveri** (`server/affiliate.ts`) pri redirecte `/api/out?id=<productId>` (allowlist z katalógu — žiadny open redirect). Chat, porovnanie aj landing CTAs idú cez `/api/out`, takže aj offline/rule-based tipy dostanú partner ID keď je secret nastavený. Do client bundle sa ID nevkladá. Bez hodnoty ostáva placeholder `idp=AFFILIATE_ID` (odkaz stále funguje na Alza, ale bez partner atribúcie).
