@@ -83,7 +83,9 @@ const CATEGORY_KEYWORDS: { category: ProductCategory; words: string[] }[] = [
   },
   {
     category: 'tv',
-    words: ['tv', 'televizor', 'televízor', 'oled', 'qled', 'televizia', 'televízia'],
+    // Panel words (oled/qled) are tags + soft TV cues — not hard category, so
+    // “OLED telefón” stays phone-only instead of also matching TVs.
+    words: ['tv', 'televizor', 'televízor', 'televizia', 'televízia'],
   },
   {
     category: 'herna-konzola',
@@ -274,6 +276,10 @@ function softCategoriesFrom(n: string): ProductCategory[] {
   if (n.includes('poznamk') || n.includes('stylus')) {
     categories.push('tablet')
   }
+  // Bare “OLED” / “QLED” (not AMOLED) → soft TV when no hard category is present.
+  if (/(?<![a-z])oled(?![a-z])/.test(n) || /(?<![a-z])qled(?![a-z])/.test(n)) {
+    categories.push('tv')
+  }
   return categories
 }
 
@@ -290,6 +296,11 @@ function parseTurn(message: string): ParsedTurn {
 
   const tags: string[] = []
   for (const row of TAG_KEYWORDS) {
+    if (row.tag === 'oled' || row.tag === 'qled') {
+      // Word boundary — “amoled” must not match “oled”.
+      if (new RegExp(`(?<![a-z])${row.tag}(?![a-z])`).test(n)) tags.push(row.tag)
+      continue
+    }
     if (row.words.some((w) => n.includes(normalize(w)))) {
       tags.push(row.tag)
     }
@@ -329,12 +340,11 @@ function hasNarrowingSignal(intent: ParsedIntent): boolean {
   return false
 }
 
+// Panel tags (oled/qled) stay sticky across turns — not in this replace set.
 const USE_CASE_FOCUS_TAGS = [
   'gaming',
   'fotenie',
   'anc',
-  'oled',
-  'qled',
   'skola',
   'student',
   'office',
@@ -752,7 +762,7 @@ export function adviseUser(
 
   let picks = diversify(scored, 3)
 
-  // Prefer matching focus tags when the catalog has them (gaming / OLED / QLED / …)
+  // Prefer matching focus tags within the already category-filtered scored set.
   for (const focus of ['gaming', 'oled', 'qled'] as const) {
     if (!intent.tags.includes(focus)) continue
     const focused = diversify(
