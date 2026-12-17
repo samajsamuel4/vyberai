@@ -243,7 +243,8 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
     const value = Number(minHit[1])
     if (value < 20 || value > 10000) continue
     const after = n.slice(minHit.index + minHit[0].length).replace(/^\s+/, '')
-    if (/^(?:€|eur|e)\b/i.test(after)) {
+    // No \b after € (non-word); also accept euro/euros. (?![a-z0-9]) keeps “every” out.
+    if (/^(?:€|euros?|eur|e)(?![a-z0-9])/i.test(after)) {
       minCurrency = Math.max(minCurrency ?? 0, value)
       continue
     }
