@@ -121,7 +121,9 @@ export function ProductCompare({ recommendations }: Props) {
               {cols.map((rec, index) => (
                 <td key={`${rec.product.id}-cta`}>
                   <a
-                    className="compare-cta"
+                    className={
+                      index === 0 ? 'compare-cta compare-cta-primary' : 'compare-cta'
+                    }
                     href={buildOutboundHref(rec.product.id)}
                     target="_blank"
                     rel="noopener noreferrer sponsored"
@@ -137,7 +139,7 @@ export function ProductCompare({ recommendations }: Props) {
                       })
                     }
                   >
-                    Alza.sk
+                    {index === 0 ? 'Najlepší · Alza' : 'Alza.sk'}
                   </a>
                 </td>
               ))}
