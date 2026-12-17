@@ -445,7 +445,8 @@ function resolveIntentFromHistory(
     }
   }
 
-  // oled vs qled are mutually exclusive — latest panel wins
+  // Latest turn that names a panel replaces prior panels. If it names both
+  // (e.g. “OLED alebo QLED”), keep both — do not collapse on a later budget turn.
   const PANEL_TAGS = ['oled', 'qled'] as const
   const latestPanel = latest.tags.filter((t) =>
     (PANEL_TAGS as readonly string[]).includes(t),
@@ -454,17 +455,6 @@ function resolveIntentFromHistory(
     tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
     for (const t of latestPanel) {
       if (!tags.includes(t)) tags.push(t)
-    }
-  } else if (tags.includes('oled') && tags.includes('qled')) {
-    for (let i = turns.length - 1; i >= 0; i -= 1) {
-      const panel = turns[i].tags.find((t) =>
-        (PANEL_TAGS as readonly string[]).includes(t),
-      )
-      if (panel) {
-        tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
-        tags.push(panel)
-        break
-      }
     }
   }
 
@@ -791,16 +781,21 @@ export function adviseUser(
   let picks = diversify(scored, 3)
 
   // Prefer matching focus tags within the already category-filtered scored set.
-  for (const focus of ['gaming', 'oled', 'qled'] as const) {
-    if (!intent.tags.includes(focus)) continue
-    const focused = diversify(
-      scored.filter((r) => r.product.tags.includes(focus)),
+  // Panel focus only when exactly one of oled/qled is set (either-panel keeps mixed tips).
+  if (intent.tags.includes('gaming')) {
+    const gaming = diversify(
+      scored.filter((r) => r.product.tags.includes('gaming')),
       3,
     )
-    if (focused.length > 0) {
-      picks = focused
-      break
-    }
+    if (gaming.length > 0) picks = gaming
+  }
+  const panelFocus = (['oled', 'qled'] as const).filter((t) => intent.tags.includes(t))
+  if (panelFocus.length === 1) {
+    const focused = diversify(
+      scored.filter((r) => r.product.tags.includes(panelFocus[0])),
+      3,
+    )
+    if (focused.length > 0) picks = focused
   }
 
   // If category+budget yielded nothing, explain — optionally show nearest in-category over budget
