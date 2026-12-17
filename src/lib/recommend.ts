@@ -216,9 +216,11 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
   let maxBudget: number | null = null
   let minBudget: number | null = null
 
+  const CEILING_BEFORE =
+    /(?:najviac|maximalne|max\.?|do\s*cca|do|max|pod|budget|rozpocet|za|nez|než|lacnejsi[ea]?|lacnejsie|cheaper)\s*$/i
   const maxPatterns = [
     /(?:lacnejsi[ea]?|lacnejsie|cheaper)\s*(?:nez|než|than)?\s*(\d{2,5})\s*(?:€|eur|e)?/,
-    /(?:do|max|pod|budget|rozpocet|za|nez|než)\s*(\d{2,5})\s*(?:€|eur|e)?/,
+    /(?:najviac|maximalne|max\.?|do\s*cca|do|max|pod|budget|rozpocet|za|nez|než)\s*(\d{2,5})\s*(?:€|eur|e)?/,
   ]
   for (const re of maxPatterns) {
     const m = n.match(re)
@@ -230,16 +232,18 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
       }
     }
   }
-  // Bare "800 €" as ceiling — but not when the number is an od/min/aspoň floor.
-  // If the first euro amount is a floor, stop (do not grab a later price as max).
+  // Bare "800 €" as ceiling. Skip od/min floors. If the query already has a floor,
+  // only accept a later € amount when a ceiling cue precedes it (not product prices).
   if (maxBudget == null) {
+    const hasFloor = /(?<![a-z])(?:od|min|aspon)\s*\d{2,5}/.test(n)
     const bareMaxRe = /(\d{2,5})\s*(?:€|euros?|eur)/g
     let bareHit: RegExpExecArray | null
     while ((bareHit = bareMaxRe.exec(n)) !== null) {
       const value = Number(bareHit[1])
       if (value < 20 || value > 10000) continue
       const before = n.slice(0, bareHit.index).replace(/\s+$/, '')
-      if (/(?:^|[^a-z])(?:od|min|aspon)$/i.test(before)) break
+      if (/(?:^|[^a-z])(?:od|min|aspon)$/i.test(before)) continue
+      if (hasFloor && !CEILING_BEFORE.test(before)) continue
       maxBudget = value
       break
     }
