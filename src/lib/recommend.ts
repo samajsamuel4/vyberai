@@ -232,21 +232,27 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
     }
   }
 
-  // Price floors: every od/min/aspoň + full number (digit boundary — no 512→51).
-  // Skip storage/freq specs; keep “od 800 ssd”. Last valid floor wins.
-  const minRe = /(?:od|min|aspon)\s*(\d{2,5})(?!\d)/g
+  // Price floors from od/min/aspoň — not “pod” (lookbehind), not digit backtracking.
+  // Skip capacity/freq/camera specs; keep “od 800 ssd”. Prefer €-marked, else max bare.
+  const STORAGE_CAP = new Set([8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096])
+  const minRe = /(?<![a-z])(?:od|min|aspon)\s*(\d{2,5})(?!\d)/g
+  let minCurrency: number | null = null
+  let minBare: number | null = null
   let minHit: RegExpExecArray | null
   while ((minHit = minRe.exec(n)) !== null) {
     const value = Number(minHit[1])
     if (value < 20 || value > 10000) continue
     const after = n.slice(minHit.index + minHit[0].length).replace(/^\s+/, '')
     if (/^(?:€|eur|e)\b/i.test(after)) {
-      minBudget = value
+      minCurrency = Math.max(minCurrency ?? 0, value)
       continue
     }
-    if (/^(?:gb|g\.?b|tb|hz|mhz|ghz)\b/i.test(after)) continue
-    minBudget = value
+    if (/^(?:gb|g\.?b|tb|hz|mhz|ghz|mp|mpx|palc|inch)\b/i.test(after)) continue
+    // “aspoň 512 ssd/ram” is capacity; “od 800 ssd” is still a euro floor.
+    if (/^(?:ssd|ram)\b/i.test(after) && STORAGE_CAP.has(value)) continue
+    minBare = Math.max(minBare ?? 0, value)
   }
+  minBudget = minCurrency ?? minBare
 
   return { maxBudget, minBudget }
 }
