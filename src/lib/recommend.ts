@@ -613,6 +613,18 @@ function scoreProduct(product: Product, intent: ParsedIntent): number {
     score -= 10
   }
 
+  // "lacný herný …" (budget + gaming, no numeric cap): prefer cheaper gaming SKUs
+  // without tagging mid-tier gaming laptops as everyday `budget` (that misroutes lacný notebook).
+  // Strong enough to beat review/theme bias toward pricier TUF/Pavilion.
+  if (
+    intent.tags.includes('budget') &&
+    intent.tags.includes('gaming') &&
+    intent.maxBudget == null &&
+    product.tags.includes('gaming')
+  ) {
+    score += Math.max(0, Math.round((1000 - product.priceEur) / 10))
+  }
+
   for (const brand of intent.brands) {
     if (product.brand.toLowerCase() === brand) score += 24
   }
