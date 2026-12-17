@@ -167,7 +167,7 @@ export function CategoryPage() {
               Ukážky z katalógu
             </h2>
             <ul className="sample-list">
-              {samples.map((p) => (
+              {samples.map((p, sampleIndex) => (
                 <li key={p.id} className="sample-item">
                   <div className="sample-meta">
                     <span className="sample-cat">
@@ -192,7 +192,7 @@ export function CategoryPage() {
                           category: p.category,
                           priceEur: p.priceEur,
                           affiliateUrl: buildOutboundHref(p.id),
-                          rank: 1,
+                          rank: sampleIndex + 1,
                           source: 'landing',
                         })
                       }

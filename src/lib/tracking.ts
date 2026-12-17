@@ -53,12 +53,20 @@ export type AnalyticsSummary = {
   recommendationsShown: number
   outboundClicks: number
   shareClicks: number
-  /** outbound / recommendationsShown as 0–100, null when no tip impressions */
+  /**
+   * Tip CTA clicks (chat/compare; excludes landing) per recommendations_shown batch.
+   * Can exceed 100 when several tips are clicked from one batch. Null when no tip impressions.
+   */
   tipToClickRate: number | null
   byPath: Record<string, number>
   byProductClicks: Record<string, number>
   byOutboundSource: Record<string, number>
   recent: AnalyticsEvent[]
+}
+
+/** Landing samples are not chat tip impressions. Legacy events omit source → tip CTAs. */
+function isTipOutboundSource(source: OutboundClickSource | undefined): boolean {
+  return source !== 'landing'
 }
 
 /** @deprecated prefer OutboundClickEvent via trackOutboundClick */
@@ -200,6 +208,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
   let chatStarts = 0
   let recommendationsShown = 0
   let outboundClicks = 0
+  let tipOutboundClicks = 0
   let shareClicks = 0
 
   for (const e of events) {
@@ -221,6 +230,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
           const src = e.source || 'unknown'
           byOutboundSource[src] = (byOutboundSource[src] || 0) + 1
         }
+        if (isTipOutboundSource(e.source)) tipOutboundClicks += 1
         break
       case 'share_click':
         shareClicks += 1
@@ -230,7 +240,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
 
   const tipToClickRate =
     recommendationsShown > 0
-      ? Math.round((outboundClicks / recommendationsShown) * 1000) / 10
+      ? Math.round((tipOutboundClicks / recommendationsShown) * 1000) / 10
       : null
 
   return {

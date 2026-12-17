@@ -135,7 +135,7 @@ export function MovementsPage() {
                 ? '—'
                 : `${summary.tipToClickRate} %`}
             </strong>
-            <span>tip → klik</span>
+            <span>kliky / tip batch</span>
           </li>
           <li>
             <strong>{summary.shareClicks}</strong>
