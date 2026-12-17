@@ -232,24 +232,28 @@ export function ChatPanel({
     }
   }
 
-  const lastRecs = [...messages]
-    .reverse()
-    .find((m) => m.recommendations && m.recommendations.length > 0)
-  const shareQuery = lastRecs?.shareQuery?.trim() || ''
-  const followUps =
-    lastRecs?.recommendations && shareQuery
-      ? followUpChips(shareQuery, lastRecs.recommendations)
-      : []
-
   const lastUser = [...messages].reverse().find((m) => m.role === 'user')
   const lastAssistant = [...messages]
     .reverse()
     .find((m) => m.role === 'assistant' && m.id !== 'greet')
-  const awaitingClarify =
-    Boolean(lastUser) &&
-    Boolean(lastAssistant) &&
-    followUps.length === 0 &&
-    !(lastAssistant?.recommendations && lastAssistant.recommendations.length > 0)
+  const latestHasRecs = Boolean(
+    lastAssistant?.recommendations && lastAssistant.recommendations.length > 0,
+  )
+  // Prefer the latest recommend for share/follow-ups; fall back to any earlier tips.
+  const lastRecs = latestHasRecs
+    ? lastAssistant
+    : [...messages]
+        .reverse()
+        .find((m) => m.recommendations && m.recommendations.length > 0)
+  const shareQuery =
+    lastRecs?.shareQuery?.trim() ||
+    (latestHasRecs ? lastUser?.text.trim() || '' : '')
+  const followUps =
+    latestHasRecs && lastAssistant?.recommendations && shareQuery
+      ? followUpChips(shareQuery, lastAssistant.recommendations)
+      : []
+
+  const awaitingClarify = Boolean(lastUser) && Boolean(lastAssistant) && !latestHasRecs
   const priorForChips = messages
     .filter((m) => m.role === 'user' && m !== lastUser)
     .map((m) => m.text)
