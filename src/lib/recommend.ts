@@ -445,17 +445,22 @@ function resolveIntentFromHistory(
     }
   }
 
-  // Latest turn that names a panel replaces prior panels. If it names both
-  // (e.g. “OLED alebo QLED”), keep both — do not collapse on a later budget turn.
+  // Panel tags from the most recent turn that named a panel (not a union of all).
+  // OLED→QLED→“do 1500” keeps qled only; “OLED alebo QLED”→budget keeps both.
   const PANEL_TAGS = ['oled', 'qled'] as const
-  const latestPanel = latest.tags.filter((t) =>
-    (PANEL_TAGS as readonly string[]).includes(t),
-  )
-  if (latestPanel.length > 0) {
-    tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
-    for (const t of latestPanel) {
-      if (!tags.includes(t)) tags.push(t)
+  let panelsFromLastPanelTurn: string[] = []
+  for (let i = turns.length - 1; i >= 0; i -= 1) {
+    const panels = turns[i].tags.filter((t) =>
+      (PANEL_TAGS as readonly string[]).includes(t),
+    )
+    if (panels.length > 0) {
+      panelsFromLastPanelTurn = panels
+      break
     }
+  }
+  tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
+  for (const t of panelsFromLastPanelTurn) {
+    if (!tags.includes(t)) tags.push(t)
   }
 
   return {
