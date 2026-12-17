@@ -277,10 +277,16 @@ function softCategoriesFrom(n: string): ProductCategory[] {
     categories.push('tablet')
   }
   // Bare “OLED” / “QLED” (not AMOLED) → soft TV when no hard category is present.
-  if (/(?<![a-z])oled(?![a-z])/.test(n) || /(?<![a-z])qled(?![a-z])/.test(n)) {
+  // Leading boundary only — allows Slovak inflections (OLEDom, OLEDový).
+  if (hasPanelToken(n, 'oled') || hasPanelToken(n, 'qled')) {
     categories.push('tv')
   }
   return categories
+}
+
+/** Leading letter boundary only (keeps amoled out; allows OLEDom / OLEDový). */
+function hasPanelToken(n: string, panel: 'oled' | 'qled'): boolean {
+  return new RegExp(`(?<![a-z])${panel}`).test(n)
 }
 
 function parseTurn(message: string): ParsedTurn {
@@ -297,8 +303,7 @@ function parseTurn(message: string): ParsedTurn {
   const tags: string[] = []
   for (const row of TAG_KEYWORDS) {
     if (row.tag === 'oled' || row.tag === 'qled') {
-      // Word boundary — “amoled” must not match “oled”.
-      if (new RegExp(`(?<![a-z])${row.tag}(?![a-z])`).test(n)) tags.push(row.tag)
+      if (hasPanelToken(n, row.tag)) tags.push(row.tag)
       continue
     }
     if (row.words.some((w) => n.includes(normalize(w)))) {
@@ -435,6 +440,29 @@ function resolveIntentFromHistory(
       if (tier) {
         tags = tags.filter((t) => !(PRICE_TIERS as readonly string[]).includes(t))
         tags.push(tier)
+        break
+      }
+    }
+  }
+
+  // oled vs qled are mutually exclusive — latest panel wins
+  const PANEL_TAGS = ['oled', 'qled'] as const
+  const latestPanel = latest.tags.filter((t) =>
+    (PANEL_TAGS as readonly string[]).includes(t),
+  )
+  if (latestPanel.length > 0) {
+    tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
+    for (const t of latestPanel) {
+      if (!tags.includes(t)) tags.push(t)
+    }
+  } else if (tags.includes('oled') && tags.includes('qled')) {
+    for (let i = turns.length - 1; i >= 0; i -= 1) {
+      const panel = turns[i].tags.find((t) =>
+        (PANEL_TAGS as readonly string[]).includes(t),
+      )
+      if (panel) {
+        tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
+        tags.push(panel)
         break
       }
     }
