@@ -40,12 +40,22 @@ export type ShareClickEvent = {
   at: string
 }
 
+/** One assistant reply after a user turn — no chat text / PII. */
+export type ChatOutcomeEvent = {
+  type: 'chat_outcome'
+  kind: 'recommend' | 'clarify'
+  tipCount: number
+  mode: 'llm' | 'fallback' | 'unknown'
+  at: string
+}
+
 export type AnalyticsEvent =
   | PageViewEvent
   | ChatStartEvent
   | RecommendationsShownEvent
   | OutboundClickEvent
   | ShareClickEvent
+  | ChatOutcomeEvent
 
 export type AnalyticsSummary = {
   pageViews: number
@@ -53,6 +63,11 @@ export type AnalyticsSummary = {
   recommendationsShown: number
   outboundClicks: number
   shareClicks: number
+  chatReplies: number
+  chatRecommends: number
+  chatClarifies: number
+  /** clarify / replies as 0–100, null when no outcomes yet */
+  clarifyRate: number | null
   /**
    * Tip CTA clicks (chat/compare; excludes landing) per recommendations_shown batch.
    * Can exceed 100 when several tips are clicked from one batch. Null when no tip impressions.
@@ -63,6 +78,7 @@ export type AnalyticsSummary = {
   byOutboundSource: Record<string, number>
   /** Tip CTA clicks by recommendation rank ("1", "2", …). Excludes landing samples. */
   byOutboundRank: Record<string, number>
+  byChatMode: Record<string, number>
   recent: AnalyticsEvent[]
 }
 
@@ -178,6 +194,21 @@ export function trackShareClick(path: string): void {
   })
 }
 
+/** Track whether a chat turn produced tips or asked for clarification. No message text. */
+export function trackChatOutcome(input: {
+  tipCount: number
+  mode?: 'llm' | 'fallback' | null
+}): void {
+  const tipCount = Math.max(0, Math.min(3, Math.floor(input.tipCount)))
+  push({
+    type: 'chat_outcome',
+    kind: tipCount > 0 ? 'recommend' : 'clarify',
+    tipCount,
+    mode: input.mode === 'llm' || input.mode === 'fallback' ? input.mode : 'unknown',
+    at: new Date().toISOString(),
+  })
+}
+
 /** Back-compat wrapper used by existing CTA buttons. */
 export function trackAffiliateClick(
   event: Omit<AffiliateClickEvent, 'at'> & { source?: OutboundClickSource },
@@ -207,12 +238,16 @@ export function getAnalyticsSummary(): AnalyticsSummary {
   const byProductClicks: Record<string, number> = {}
   const byOutboundSource: Record<string, number> = {}
   const byOutboundRank: Record<string, number> = {}
+  const byChatMode: Record<string, number> = {}
   let pageViews = 0
   let chatStarts = 0
   let recommendationsShown = 0
   let outboundClicks = 0
   let tipOutboundClicks = 0
   let shareClicks = 0
+  let chatReplies = 0
+  let chatRecommends = 0
+  let chatClarifies = 0
 
   for (const e of events) {
     switch (e.type) {
@@ -243,6 +278,12 @@ export function getAnalyticsSummary(): AnalyticsSummary {
       case 'share_click':
         shareClicks += 1
         break
+      case 'chat_outcome':
+        chatReplies += 1
+        if (e.kind === 'recommend') chatRecommends += 1
+        else chatClarifies += 1
+        byChatMode[e.mode] = (byChatMode[e.mode] || 0) + 1
+        break
     }
   }
 
@@ -251,17 +292,27 @@ export function getAnalyticsSummary(): AnalyticsSummary {
       ? Math.round((tipOutboundClicks / recommendationsShown) * 1000) / 10
       : null
 
+  const clarifyRate =
+    chatReplies > 0
+      ? Math.round((chatClarifies / chatReplies) * 1000) / 10
+      : null
+
   return {
     pageViews,
     chatStarts,
     recommendationsShown,
     outboundClicks,
     shareClicks,
+    chatReplies,
+    chatRecommends,
+    chatClarifies,
+    clarifyRate,
     tipToClickRate,
     byPath,
     byProductClicks,
     byOutboundSource,
     byOutboundRank,
+    byChatMode,
     recent: events.slice(-40).reverse(),
   }
 }

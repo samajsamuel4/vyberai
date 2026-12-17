@@ -23,6 +23,10 @@ function labelFor(e: AnalyticsEvent): string {
       }`
     case 'share_click':
       return `Zdieľanie tipov · ${e.path}`
+    case 'chat_outcome':
+      return e.kind === 'recommend'
+        ? `Chat tipy (${e.tipCount}, ${e.mode})`
+        : `Chat upresnenie (${e.mode})`
   }
 }
 
@@ -89,6 +93,7 @@ export function MovementsPage() {
   const ranks = Object.entries(summary.byOutboundRank).sort(
     (a, b) => Number(a[0]) - Number(b[0]),
   )
+  const modes = Object.entries(summary.byChatMode).sort((a, b) => b[1] - a[1])
 
   return (
     <div className="page">
@@ -139,6 +144,22 @@ export function MovementsPage() {
                 : `${summary.tipToClickRate} %`}
             </strong>
             <span>kliky / tip batch</span>
+          </li>
+          <li>
+            <strong>{summary.chatRecommends}</strong>
+            <span>odpovede s tipmi</span>
+          </li>
+          <li>
+            <strong>{summary.chatClarifies}</strong>
+            <span>upresnenia</span>
+          </li>
+          <li>
+            <strong>
+              {summary.clarifyRate == null
+                ? '—'
+                : `${summary.clarifyRate} %`}
+            </strong>
+            <span>podiel upresnení</span>
           </li>
           <li>
             <strong>{summary.shareClicks}</strong>
@@ -195,6 +216,20 @@ export function MovementsPage() {
               {ranks.map(([rank, count]) => (
                 <li key={rank}>
                   <code>#{rank}</code>
+                  <span>{count}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {modes.length > 0 && (
+          <section className="movements-section" aria-label="Režim chatu">
+            <h2>Odpovede podľa režimu</h2>
+            <ul className="movements-paths">
+              {modes.map(([mode, count]) => (
+                <li key={mode}>
+                  <code>{mode}</code>
                   <span>{count}</span>
                 </li>
               ))}

@@ -10,6 +10,7 @@ import type { Recommendation } from '../lib/recommend'
 import { buildOutboundHref } from '../lib/affiliate'
 import {
   trackAffiliateClick,
+  trackChatOutcome,
   trackChatStart,
   trackRecommendationsShown,
   trackShareClick,
@@ -167,10 +168,13 @@ export function ChatPanel({
           ? { ...reply, shareQuery: trimmed }
           : reply
       setMessages((m) => [...m, withShare])
-      if (withShare.recommendations?.length) {
-        trackRecommendationsShown(
-          withShare.recommendations.map((r) => r.product.id),
-        )
+      const tipIds = withShare.recommendations?.map((r) => r.product.id) ?? []
+      trackChatOutcome({
+        tipCount: tipIds.length,
+        mode: withShare.mode,
+      })
+      if (tipIds.length) {
+        trackRecommendationsShown(tipIds)
       }
       return true
     } finally {
