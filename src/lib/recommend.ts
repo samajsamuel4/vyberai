@@ -850,7 +850,7 @@ const CLARIFY_CATEGORY_CHIPS: Partial<Record<ProductCategory, string[]>> = {
   klavesnica: ['mechanická do 100 €', 'tichá na office', 'do 60 €'],
   mys: ['herná do 50 €', 'tichá na office', 'do 30 €'],
   ssd: ['1 TB do 100 €', 'externý do 80 €', 'do 50 €'],
-  tv: ['do 500 €', 'OLED do 900 €', 'do 700 €'],
+  tv: ['do 500 €', 'OLED do 1300 €', 'do 700 €'],
   'herna-konzola': ['na hry do 500 €', 'prenosná do 400 €', 'do 300 €'],
 }
 
