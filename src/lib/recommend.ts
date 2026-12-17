@@ -219,7 +219,6 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
   const maxPatterns = [
     /(?:lacnejsi[ea]?|lacnejsie|cheaper)\s*(?:nez|než|than)?\s*(\d{2,5})\s*(?:€|eur|e)?/,
     /(?:do|max|pod|budget|rozpocet|za|nez|než)\s*(\d{2,5})\s*(?:€|eur|e)?/,
-    /(\d{2,5})\s*(?:€|eur)/,
   ]
   for (const re of maxPatterns) {
     const m = n.match(re)
@@ -229,6 +228,19 @@ function extractBudgets(raw: string): { maxBudget: number | null; minBudget: num
         maxBudget = value
         break
       }
+    }
+  }
+  // Bare "800 €" as ceiling — but not when the number is an od/min/aspoň floor.
+  if (maxBudget == null) {
+    const bareMaxRe = /(\d{2,5})\s*(?:€|euros?|eur)/g
+    let bareHit: RegExpExecArray | null
+    while ((bareHit = bareMaxRe.exec(n)) !== null) {
+      const value = Number(bareHit[1])
+      if (value < 20 || value > 10000) continue
+      const before = n.slice(0, bareHit.index).replace(/\s+$/, '')
+      if (/(?:^|[^a-z])(?:od|min|aspon)$/i.test(before)) continue
+      maxBudget = value
+      break
     }
   }
 
