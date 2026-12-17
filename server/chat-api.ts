@@ -1,5 +1,5 @@
 import { getIdentity } from '../cursor/identity'
-import { buildAffiliateUrl } from './affiliate'
+import { outboundPath } from './outbound'
 import { assertChatCsrf } from './csrf'
 import {
   generateChatReply,
@@ -88,10 +88,10 @@ export async function handleChatApi(
   }
 
   const result = await generateChatReply(messages, { allowLlm })
-  // Stamp affiliate URLs server-side so the partner ID never ships in the client bundle.
+  // Point CTAs at /api/out — partner ID is stamped only on redirect, never in the bundle.
   const recommendations = result.recommendations.map((r) => ({
     ...r,
-    affiliateUrl: buildAffiliateUrl(r.product.alzaPath),
+    affiliateUrl: outboundPath(r.product.id),
   }))
   return {
     text: result.text,
