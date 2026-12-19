@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CATEGORY_LANDINGS } from '../src/data/landings.ts'
+import { injectNoscript } from '../src/lib/noscript.ts'
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_TITLE,
@@ -51,18 +52,36 @@ function metaForPath(urlPath: string): PageMeta {
 
 async function main() {
   const indexPath = path.join(dist, 'index.html')
-  const baseHtml = await readFile(indexPath, 'utf8')
+  const viteHtml = await readFile(indexPath, 'utf8')
+  const homeHtml = injectNoscript(viteHtml, '/')
+  await writeFile(indexPath, homeHtml, 'utf8')
+  console.log('spa-fallback: /index.html')
 
-  // Homepage stays at dist/index.html with default meta (already in index.html).
   const paths = ['/pohyby', ...CATEGORY_LANDINGS.map((l) => `/${l.slug}`)]
 
   for (const urlPath of paths) {
     const dir = path.join(dist, urlPath.replace(/^\//, ''))
     await mkdir(dir, { recursive: true })
-    const html = injectHtmlMeta(baseHtml, metaForPath(urlPath))
+    const html = injectNoscript(
+      injectHtmlMeta(homeHtml, metaForPath(urlPath)),
+      urlPath,
+    )
     await writeFile(path.join(dir, 'index.html'), html, 'utf8')
     console.log(`spa-fallback: ${urlPath}/index.html`)
   }
+
+  // Static hosts (Cursor Apps CDN) can serve this for unknown paths.
+  const notFoundHtml = injectNoscript(
+    injectHtmlMeta(homeHtml, {
+      title: 'Stránka neexistuje — VyberAI',
+      description: 'Táto cesta na VyberAI neexistuje.',
+      path: '/',
+      noindex: true,
+    }),
+    '/__not-found',
+  )
+  await writeFile(path.join(dist, '404.html'), notFoundHtml, 'utf8')
+  console.log('spa-fallback: /404.html')
 }
 
 main().catch((err) => {
