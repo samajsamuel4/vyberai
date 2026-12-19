@@ -37,6 +37,7 @@ export function ScrollManager() {
   const prevHash = useRef(hash)
   const prevKey = useRef(key)
   const pendingRestore = useRef<number | null>(null)
+  const skipInitial = useRef(true)
 
   useEffect(() => {
     const previous = history.scrollRestoration
@@ -47,7 +48,8 @@ export function ScrollManager() {
   }, [])
 
   useLayoutEffect(() => {
-    if (prevKey.current !== key) {
+    const keyChanged = prevKey.current !== key
+    if (keyChanged) {
       positions.set(prevKey.current, positions.get(prevKey.current) ?? window.scrollY)
       leftKeys.add(prevKey.current)
     }
@@ -59,11 +61,17 @@ export function ScrollManager() {
     prevKey.current = key
     pendingRestore.current = null
 
+    if (skipInitial.current) {
+      skipInitial.current = false
+      if (hash) scrollToHash(hash)
+      return
+    }
+
     if (!pathChanged && !hashChanged) return
 
-    // Back/forward should restore the saved offset even when the history
-    // entry still has a hash. Jumping to the hash is for new hash navigations.
-    if (navigationType === 'POP') {
+    // Native <a href="#..."> updates arrive as POP on the current key.
+    // Restore only when back/forward actually moved to another history entry.
+    if (navigationType === 'POP' && keyChanged) {
       const y = positions.get(key)
       // Only restore entries we actually left. A first hash visit can also
       // arrive as POP, and that should still jump to the section.
@@ -74,6 +82,12 @@ export function ScrollManager() {
       }
       if (hash && scrollToHash(hash)) return
       scrollToY(0)
+      return
+    }
+
+    // Same-key POP is an in-page hash change, including native header links.
+    if (navigationType === 'POP' && !keyChanged) {
+      if (hash) scrollToHash(hash)
       return
     }
 
