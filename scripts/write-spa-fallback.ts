@@ -53,7 +53,6 @@ async function main() {
   const indexPath = path.join(dist, 'index.html')
   const baseHtml = await readFile(indexPath, 'utf8')
 
-  // Homepage stays at dist/index.html with default meta (already in index.html).
   const paths = ['/pohyby', ...CATEGORY_LANDINGS.map((l) => `/${l.slug}`)]
 
   for (const urlPath of paths) {
@@ -63,6 +62,11 @@ async function main() {
     await writeFile(path.join(dir, 'index.html'), html, 'utf8')
     console.log(`spa-fallback: ${urlPath}/index.html`)
   }
+
+  // Static hosts serve dist/index.html for `/` — inject the same head as Node.
+  const homeHtml = injectHtmlMeta(baseHtml, metaForPath('/'))
+  await writeFile(indexPath, homeHtml, 'utf8')
+  console.log('spa-fallback: /index.html')
 }
 
 main().catch((err) => {
