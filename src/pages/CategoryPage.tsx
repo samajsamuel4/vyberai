@@ -14,6 +14,7 @@ import {
   clearBreadcrumbJsonLd,
   clearFaqJsonLd,
 } from '../lib/seo'
+import { clampChatText } from '../lib/chat'
 import { trackPageView } from '../lib/tracking'
 
 function formatPrice(eur: number): string {
@@ -80,7 +81,7 @@ export function CategoryPage() {
 
   useEffect(() => {
     if (!landing) return
-    const q = searchParams.get('q')?.trim()
+    const q = clampChatText(searchParams.get('q') || '')
     if (!q) return
     setChatUi((prev) => ({
       ...prev,

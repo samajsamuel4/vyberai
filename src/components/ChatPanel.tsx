@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CATEGORY_LABELS } from '../data/catalog'
 import {
+  CHAT_MESSAGE_MAX,
+  CHAT_MESSAGE_WARN_AT,
   SUGGESTIONS,
+  clampChatText,
   createGreeting,
   respondToUser,
   type ChatMessage,
@@ -143,7 +146,7 @@ export function ChatPanel({
     text: string,
     source: 'composer' | 'suggestion' | 'landing' = 'composer',
   ): Promise<boolean> {
-    const trimmed = text.trim()
+    const trimmed = clampChatText(text)
     if (!trimmed || busyRef.current) return false
 
     markChatStart(source)
@@ -240,6 +243,8 @@ export function ChatPanel({
     lastRecs?.recommendations && shareQuery
       ? followUpChips(shareQuery, lastRecs.recommendations)
       : []
+  const remaining = Math.max(0, CHAT_MESSAGE_MAX - input.length)
+  const showRemaining = remaining <= CHAT_MESSAGE_WARN_AT
 
   return (
     <section
@@ -403,18 +408,31 @@ export function ChatPanel({
           ref={inputRef}
           rows={2}
           value={input}
+          maxLength={CHAT_MESSAGE_MAX}
           placeholder="Napr. notebook do 800 € na školu…"
-          onChange={(e) => setInput(e.target.value)}
+          aria-describedby="chat-composer-hint"
+          onChange={(e) => setInput(e.target.value.slice(0, CHAT_MESSAGE_MAX))}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
               void send(input)
             }
           }}
         />
         <button type="submit" className="send" disabled={busy || !input.trim()}>
-          Poslať
+          {busy ? 'Čakám…' : 'Poslať'}
         </button>
+        <div className="composer-meta">
+          <p id="chat-composer-hint" className="composer-hint">
+            Enter odošle · Shift+Enter nový riadok · max. {CHAT_MESSAGE_MAX}{' '}
+            znakov
+          </p>
+          {showRemaining ? (
+            <p className="composer-count" aria-live="polite">
+              Zostáva {remaining} znakov
+            </p>
+          ) : null}
+        </div>
       </form>
     </section>
   )
