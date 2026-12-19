@@ -219,6 +219,7 @@ const server = createServer(async (req, res) => {
         description: 'Táto cesta na VyberAI neexistuje.',
         path: '/',
         noindex: true,
+        omitCanonical: true,
       })
       send(res, 404, notFound, 'text/html; charset=utf-8')
       return

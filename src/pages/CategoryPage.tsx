@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ChatPanel } from '../components/ChatPanel'
 import { CATALOG, CATEGORY_LABELS } from '../data/catalog'
 import {
@@ -15,6 +15,7 @@ import {
   clearFaqJsonLd,
 } from '../lib/seo'
 import { trackPageView } from '../lib/tracking'
+import { NotFoundPage } from './NotFoundPage'
 
 function formatPrice(eur: number): string {
   return new Intl.NumberFormat('sk-SK', {
@@ -90,7 +91,7 @@ export function CategoryPage() {
     setSearchParams({}, { replace: true })
   }, [landing, searchParams, setSearchParams])
 
-  if (!landing) return <Navigate to="/" replace />
+  if (!landing) return <NotFoundPage />
 
   const related = relatedLandings(landing)
 
