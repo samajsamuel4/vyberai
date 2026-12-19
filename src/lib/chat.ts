@@ -18,6 +18,15 @@ export type ChatMessage = {
   mode?: 'llm' | 'fallback'
 }
 
+/** Matches server `MAX_MESSAGE_CHARS` so the composer cannot silently lose text. */
+export const CHAT_MESSAGE_MAX = 2000
+/** Show remaining-count once this many characters are left. */
+export const CHAT_MESSAGE_WARN_AT = 200
+
+export function clampChatText(text: string): string {
+  return text.trim().slice(0, CHAT_MESSAGE_MAX)
+}
+
 export function createGreeting(): ChatMessage {
   return {
     id: 'greet',
