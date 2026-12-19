@@ -10,6 +10,8 @@ let listening = false
 let stamping = false
 let rawPushState: History['pushState'] | null = null
 let rawReplaceState: History['replaceState'] | null = null
+let committedKey: string | null = null
+let committedHref: string | null = null
 
 type HistoryState = {
   idx?: number
@@ -17,6 +19,10 @@ type HistoryState = {
   usr?: unknown
   masked?: unknown
   [VISIT_STATE]?: string
+}
+
+function hrefNow() {
+  return `${location.pathname}${location.search}${location.hash}`
 }
 
 function navigationEntryKey(): string | null {
@@ -90,18 +96,25 @@ function entryKey(mode: 'reuse' | 'fresh' | 'replace' = 'reuse'): string {
   return assignFreshFallback()
 }
 
-function savePosition() {
+function liveEntryKey(): string | null {
   const navKey = navigationEntryKey()
-  if (navKey) {
-    positions.set(navKey, window.scrollY)
-    return
-  }
-
+  if (navKey) return navKey
   const stamped = historyState()?.[VISIT_STATE]
-  if (typeof stamped === 'string' && stamped) {
-    fallbackId = stamped
-    positions.set(stamped, window.scrollY)
-  }
+  if (typeof stamped === 'string' && stamped) return stamped
+  return fallbackId
+}
+
+function commitEntry(key = entryKey()) {
+  committedKey = key
+  committedHref = hrefNow()
+}
+
+function savePosition() {
+  // Traversal updates the URL and history entry before React restores the
+  // destination page. Ignore scrolls until that entry is the committed view.
+  const key = liveEntryKey()
+  if (!key || key !== committedKey || hrefNow() !== committedHref) return
+  positions.set(key, window.scrollY)
 }
 
 function scrollToY(y: number) {
@@ -124,8 +137,8 @@ function scrollToHash(hash: string): boolean {
   return true
 }
 
-function patchHistoryFallback() {
-  if (rawPushState || navigationEntryKey()) return
+function patchHistory() {
+  if (rawPushState) return
   rawPushState = history.pushState.bind(history)
   rawReplaceState = history.replaceState.bind(history)
 
@@ -145,7 +158,7 @@ function listenForHistory() {
   if (listening) return
   listening = true
   rememberIdx()
-  patchHistoryFallback()
+  patchHistory()
 }
 
 /**
@@ -167,7 +180,7 @@ export function ScrollManager() {
     const previous = history.scrollRestoration
     history.scrollRestoration = 'manual'
     listenForHistory()
-    entryKey()
+    commitEntry()
     savePosition()
     return () => {
       history.scrollRestoration = previous
@@ -186,15 +199,16 @@ export function ScrollManager() {
     if (skipInitial.current) {
       skipInitial.current = false
       listenForHistory()
-      entryKey()
+      commitEntry()
       savePosition()
       if (hash) scrollToHash(hash)
+      savePosition()
       return
     }
 
     if (!pathChanged && !hashChanged) {
       // Search-only REPLACE keeps the same history entry.
-      entryKey('replace')
+      commitEntry(entryKey('replace'))
       savePosition()
       return
     }
@@ -217,23 +231,28 @@ export function ScrollManager() {
       if (typeof y === 'number') {
         pendingRestore.current = y
         scrollToY(y)
+        commitEntry()
         return
       }
       if (hash && scrollToHash(hash)) {
+        commitEntry()
         savePosition()
         return
       }
       scrollToY(0)
+      commitEntry()
       savePosition()
       return
     }
 
     if (hash && scrollToHash(hash)) {
+      commitEntry()
       savePosition()
       return
     }
 
     scrollToY(0)
+    commitEntry()
     savePosition()
   }, [key, pathname, hash, search, navigationType])
 
@@ -245,6 +264,7 @@ export function ScrollManager() {
     const frame = requestAnimationFrame(() => {
       scrollToY(y)
       pendingRestore.current = null
+      savePosition()
     })
     return () => cancelAnimationFrame(frame)
   }, [key, pathname, hash, navigationType])
