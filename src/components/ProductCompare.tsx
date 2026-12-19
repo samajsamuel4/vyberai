@@ -164,9 +164,9 @@ export function ProductCompare({ recommendations }: Props) {
       <ol className="compare-cards">
         {cols.map((rec, index) => (
           <li key={rec.product.id} className="compare-card">
-            <p className="compare-rank">#{index + 1}</p>
-            <p className="compare-name">{rec.product.name}</p>
-            <p
+            <div className="compare-rank">#{index + 1}</div>
+            <div className="compare-name">{rec.product.name}</div>
+            <div
               className={
                 rec.product.id === cheapestId ? 'compare-price is-best' : 'compare-price'
               }
@@ -175,21 +175,21 @@ export function ProductCompare({ recommendations }: Props) {
               {rec.product.id === cheapestId ? (
                 <span className="compare-badge">najlacnejší</span>
               ) : null}
-            </p>
-            <p className="compare-card-meta">
+            </div>
+            <div className="compare-card-meta">
               {rec.product.brand}
               {' · '}
               {CATEGORY_LABELS[rec.product.category]}
               {' · '}
               {rec.product.reviews.rating.toFixed(1).replace('.', ',')} ★ ·{' '}
               {new Intl.NumberFormat('sk-SK').format(rec.product.reviews.count)}
-            </p>
+            </div>
             <ul className="compare-card-specs">
               {rec.product.specs.slice(0, 4).map((s) => (
                 <li key={s}>{s}</li>
               ))}
             </ul>
-            <p className="compare-why">{rec.reason}</p>
+            <div className="compare-why">{rec.reason}</div>
             <CompareCta rec={rec} index={index} />
           </li>
         ))}

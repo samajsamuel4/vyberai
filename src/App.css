@@ -594,9 +594,9 @@
 }
 
 .compare-card-meta {
-  margin: 0 !important;
   color: var(--muted);
-  font-size: 0.78rem !important;
+  font-size: 0.78rem;
+  line-height: 1.4;
 }
 
 .compare-card-specs {
