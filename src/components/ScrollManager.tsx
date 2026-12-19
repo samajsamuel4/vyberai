@@ -1,28 +1,107 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 
-type Visit = { href: string; y: number }
+const VISIT_STATE = 'vyberScrollVisit'
+const positions = new Map<string, number>()
 
-const visits: Visit[] = []
-let cursor = 0
-let pendingHashClick = false
-let hashClickNavigation = false
+let fallbackId: string | null = null
+let lastIdx = 0
 let listening = false
+let stamping = false
+let rawPushState: History['pushState'] | null = null
+let rawReplaceState: History['replaceState'] | null = null
 
-function hrefNow() {
-  return `${location.pathname}${location.search}${location.hash}`
+type HistoryState = {
+  idx?: number
+  key?: string
+  usr?: unknown
+  masked?: unknown
+  [VISIT_STATE]?: string
 }
 
-function ensureVisit() {
-  if (visits.length === 0) {
-    visits.push({ href: hrefNow(), y: window.scrollY })
-    cursor = 0
+function navigationEntryKey(): string | null {
+  const nav = (
+    window as Window & {
+      navigation?: { currentEntry?: { key?: string } | null }
+    }
+  ).navigation
+  const key = nav?.currentEntry?.key
+  return typeof key === 'string' && key ? key : null
+}
+
+function historyState(): HistoryState | null {
+  const state = history.state
+  return state && typeof state === 'object' ? (state as HistoryState) : null
+}
+
+function rememberIdx() {
+  const idx = historyState()?.idx
+  if (typeof idx === 'number') lastIdx = idx
+}
+
+function newId() {
+  return crypto.randomUUID?.() ?? `v${Math.random().toString(36).slice(2)}`
+}
+
+function stampFallback(id: string) {
+  const replace = rawReplaceState ?? history.replaceState.bind(history)
+  const state = historyState()
+  stamping = true
+  try {
+    if (state?.[VISIT_STATE] === id) return
+    if (state) {
+      replace({ ...state, [VISIT_STATE]: id }, '')
+      return
+    }
+    // Native hash entries arrive with null state. Keep React Router's idx so the
+    // next push does not compute NaN, and leave key unset so the location key
+    // stays "default" like an unstamped hash entry.
+    replace({ idx: lastIdx, [VISIT_STATE]: id }, '')
+  } finally {
+    stamping = false
   }
 }
 
-function saveVisit() {
-  ensureVisit()
-  visits[cursor] = { href: hrefNow(), y: window.scrollY }
+function assignFreshFallback() {
+  const id = newId()
+  fallbackId = id
+  stampFallback(id)
+  return id
+}
+
+function entryKey(mode: 'reuse' | 'fresh' | 'replace' = 'reuse'): string {
+  const navKey = navigationEntryKey()
+  if (navKey) return navKey
+
+  rememberIdx()
+  if (mode === 'fresh') return assignFreshFallback()
+
+  const stamped = historyState()?.[VISIT_STATE]
+  if (typeof stamped === 'string' && stamped) {
+    fallbackId = stamped
+    return stamped
+  }
+
+  if (mode === 'replace' && fallbackId) {
+    stampFallback(fallbackId)
+    return fallbackId
+  }
+
+  return assignFreshFallback()
+}
+
+function savePosition() {
+  const navKey = navigationEntryKey()
+  if (navKey) {
+    positions.set(navKey, window.scrollY)
+    return
+  }
+
+  const stamped = historyState()?.[VISIT_STATE]
+  if (typeof stamped === 'string' && stamped) {
+    fallbackId = stamped
+    positions.set(stamped, window.scrollY)
+  }
 }
 
 function scrollToY(y: number) {
@@ -45,58 +124,28 @@ function scrollToHash(hash: string): boolean {
   return true
 }
 
-function hashLinkFromEvent(event: Event) {
-  const target = event.target
-  if (!(target instanceof Element)) return null
-  const anchor = target.closest('a')
-  if (!anchor) return null
-  const url = new URL(anchor.href, location.href)
-  if (url.origin !== location.origin) return null
-  if (url.pathname !== location.pathname || url.search !== location.search) return null
-  if (!url.hash || url.hash === location.hash) return null
-  return anchor
-}
+function patchHistoryFallback() {
+  if (rawPushState || navigationEntryKey()) return
+  rawPushState = history.pushState.bind(history)
+  rawReplaceState = history.replaceState.bind(history)
 
-function onHashLinkPointerDown(event: Event) {
-  if (!hashLinkFromEvent(event)) return
-  // Capture the offset before the browser focuses or scrolls the hash link.
-  saveVisit()
-}
-
-function onHashLinkClick(event: MouseEvent) {
-  if (!hashLinkFromEvent(event)) return
-  pendingHashClick = true
-}
-
-function onPopState() {
-  ensureVisit()
-  if (pendingHashClick) {
-    pendingHashClick = false
-    hashClickNavigation = true
-    visits.splice(cursor + 1)
-    cursor += 1
-    visits[cursor] = { href: hrefNow(), y: window.scrollY }
-    return
+  history.pushState = (state, title, url) => {
+    rawPushState!(state, title, url)
+    if (!navigationEntryKey()) assignFreshFallback()
   }
 
-  const href = hrefNow()
-  if (cursor > 0 && visits[cursor - 1]?.href === href) {
-    cursor -= 1
-    return
+  history.replaceState = (state, title, url) => {
+    rawReplaceState!(state, title, url)
+    if (stamping || navigationEntryKey()) return
+    if (fallbackId) stampFallback(fallbackId)
   }
-  if (visits[cursor + 1]?.href === href) {
-    cursor += 1
-    return
-  }
-  if (cursor > 0) cursor -= 1
 }
 
 function listenForHistory() {
   if (listening) return
   listening = true
-  window.addEventListener('pointerdown', onHashLinkPointerDown, true)
-  window.addEventListener('click', onHashLinkClick, true)
-  window.addEventListener('popstate', onPopState)
+  rememberIdx()
+  patchHistoryFallback()
 }
 
 /**
@@ -106,7 +155,7 @@ function listenForHistory() {
  * entry still has a hash. Search-only updates (share ?q=) leave scroll alone.
  */
 export function ScrollManager() {
-  const { key, pathname, hash } = useLocation()
+  const { key, pathname, hash, search } = useLocation()
   const navigationType = useNavigationType()
   const prevPath = useRef(pathname)
   const prevHash = useRef(hash)
@@ -118,7 +167,8 @@ export function ScrollManager() {
     const previous = history.scrollRestoration
     history.scrollRestoration = 'manual'
     listenForHistory()
-    ensureVisit()
+    entryKey()
+    savePosition()
     return () => {
       history.scrollRestoration = previous
     }
@@ -132,48 +182,60 @@ export function ScrollManager() {
     prevHash.current = hash
     prevKey.current = key
     pendingRestore.current = null
-    ensureVisit()
 
     if (skipInitial.current) {
       skipInitial.current = false
-      saveVisit()
+      listenForHistory()
+      entryKey()
+      savePosition()
       if (hash) scrollToHash(hash)
       return
     }
 
-    if (!pathChanged && !hashChanged) return
-
-    if (navigationType === 'PUSH' && keyChanged) {
-      visits.splice(cursor + 1)
-      cursor += 1
-      visits[cursor] = { href: hrefNow(), y: 0 }
+    if (!pathChanged && !hashChanged) {
+      // Search-only REPLACE keeps the same history entry.
+      entryKey('replace')
+      savePosition()
+      return
     }
 
-    // Native hash clicks also arrive as POP, but they should open the section.
-    if (hashClickNavigation) {
-      hashClickNavigation = false
-      if (hash && scrollToHash(hash)) {
-        saveVisit()
-        return
+    if (navigationType === 'PUSH' && keyChanged) {
+      // Fallback pushState already stamps a fresh id. Reuse it so this new
+      // entry does not inherit the previous visit's saved offset.
+      if (!navigationEntryKey() && typeof historyState()?.[VISIT_STATE] !== 'string') {
+        entryKey('fresh')
       }
+      positions.set(entryKey(), 0)
+    } else if (navigationType === 'REPLACE') {
+      entryKey('replace')
+    } else {
+      entryKey()
     }
 
     if (navigationType === 'POP') {
-      const y = visits[cursor]?.y
+      const y = positions.get(entryKey())
       if (typeof y === 'number') {
         pendingRestore.current = y
         scrollToY(y)
         return
       }
-      if (hash && scrollToHash(hash)) return
+      if (hash && scrollToHash(hash)) {
+        savePosition()
+        return
+      }
       scrollToY(0)
+      savePosition()
       return
     }
 
-    if (hash && scrollToHash(hash)) return
+    if (hash && scrollToHash(hash)) {
+      savePosition()
+      return
+    }
 
     scrollToY(0)
-  }, [key, pathname, hash, navigationType])
+    savePosition()
+  }, [key, pathname, hash, search, navigationType])
 
   useEffect(() => {
     const y = pendingRestore.current
@@ -189,14 +251,14 @@ export function ScrollManager() {
 
   useLayoutEffect(() => {
     const save = () => {
-      saveVisit()
+      savePosition()
     }
     save()
     window.addEventListener('scroll', save, { passive: true })
     return () => {
       window.removeEventListener('scroll', save)
     }
-  }, [key, pathname, hash])
+  }, [key, pathname, hash, search])
 
   return null
 }
