@@ -572,6 +572,53 @@
   color: var(--muted);
 }
 
+.compare-sub-cards,
+.compare-cards {
+  display: none;
+}
+
+.compare-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0.75rem;
+}
+
+.compare-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem 0.85rem;
+  border: 1px solid rgba(245, 246, 247, 0.1);
+  border-radius: 0.7rem;
+  background: rgba(245, 246, 247, 0.03);
+}
+
+.compare-card-meta {
+  margin: 0 !important;
+  color: var(--muted);
+  font-size: 0.78rem !important;
+}
+
+.compare-card-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0;
+}
+
+.compare-card-specs li {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.compare-card .compare-cta {
+  margin-top: 0.25rem;
+  width: fit-content;
+}
+
 .compare-scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -1446,6 +1493,19 @@
 }
 
 @media (max-width: 719px) {
+  .compare-sub-table,
+  .compare-scroll {
+    display: none;
+  }
+
+  .compare-sub-cards {
+    display: block;
+  }
+
+  .compare-cards {
+    display: grid;
+  }
+
   .hero {
     min-height: auto;
     padding-bottom: 1.75rem;

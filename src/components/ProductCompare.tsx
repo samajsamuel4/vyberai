@@ -14,6 +14,35 @@ type Props = {
   recommendations: Recommendation[]
 }
 
+function CompareCta({
+  rec,
+  index,
+}: {
+  rec: Recommendation
+  index: number
+}) {
+  return (
+    <a
+      className="compare-cta"
+      href={rec.affiliateUrl}
+      target="_blank"
+      rel="noopener noreferrer sponsored"
+      onClick={() =>
+        trackAffiliateClick({
+          productId: rec.product.id,
+          productName: rec.product.name,
+          category: rec.product.category,
+          priceEur: rec.product.priceEur,
+          affiliateUrl: rec.affiliateUrl,
+          rank: index + 1,
+        })
+      }
+    >
+      Alza.sk
+    </a>
+  )
+}
+
 /** Side-by-side compare for 2–3 in-chat tips. */
 export function ProductCompare({ recommendations }: Props) {
   const cols = recommendations.slice(0, 3)
@@ -27,7 +56,12 @@ export function ProductCompare({ recommendations }: Props) {
     <div className="compare" role="region" aria-label="Porovnanie tipov">
       <div className="compare-head">
         <p className="compare-title">Porovnanie tipov</p>
-        <p className="compare-sub">Vedľa seba — cena, značka a dôvod</p>
+        <p className="compare-sub compare-sub-table">
+          Vedľa seba — cena, značka a dôvod
+        </p>
+        <p className="compare-sub compare-sub-cards">
+          Cena, značka a dôvod pri každom tipe
+        </p>
       </div>
 
       <div className="compare-scroll">
@@ -119,30 +153,47 @@ export function ProductCompare({ recommendations }: Props) {
               </th>
               {cols.map((rec, index) => (
                 <td key={`${rec.product.id}-cta`}>
-                  <a
-                    className="compare-cta"
-                    href={rec.affiliateUrl}
-                    target="_blank"
-                    rel="noopener noreferrer sponsored"
-                    onClick={() =>
-                      trackAffiliateClick({
-                        productId: rec.product.id,
-                        productName: rec.product.name,
-                        category: rec.product.category,
-                        priceEur: rec.product.priceEur,
-                        affiliateUrl: rec.affiliateUrl,
-                        rank: index + 1,
-                      })
-                    }
-                  >
-                    Alza.sk
-                  </a>
+                  <CompareCta rec={rec} index={index} />
                 </td>
               ))}
             </tr>
           </tbody>
         </table>
       </div>
+
+      <ol className="compare-cards">
+        {cols.map((rec, index) => (
+          <li key={rec.product.id} className="compare-card">
+            <p className="compare-rank">#{index + 1}</p>
+            <p className="compare-name">{rec.product.name}</p>
+            <p
+              className={
+                rec.product.id === cheapestId ? 'compare-price is-best' : 'compare-price'
+              }
+            >
+              {formatPrice(rec.product.priceEur)}
+              {rec.product.id === cheapestId ? (
+                <span className="compare-badge">najlacnejší</span>
+              ) : null}
+            </p>
+            <p className="compare-card-meta">
+              {rec.product.brand}
+              {' · '}
+              {CATEGORY_LABELS[rec.product.category]}
+              {' · '}
+              {rec.product.reviews.rating.toFixed(1).replace('.', ',')} ★ ·{' '}
+              {new Intl.NumberFormat('sk-SK').format(rec.product.reviews.count)}
+            </p>
+            <ul className="compare-card-specs">
+              {rec.product.specs.slice(0, 4).map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+            <p className="compare-why">{rec.reason}</p>
+            <CompareCta rec={rec} index={index} />
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }
