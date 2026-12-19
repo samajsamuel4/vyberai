@@ -235,10 +235,16 @@ export function ChatPanel({
   const lastRecs = [...messages]
     .reverse()
     .find((m) => m.recommendations && m.recommendations.length > 0)
-  const shareQuery = lastRecs?.shareQuery?.trim() || ''
+  const lastAssistant = [...messages]
+    .reverse()
+    .find((m) => m.role === 'assistant')
+  const latestHasRecs = Boolean(
+    lastAssistant?.recommendations && lastAssistant.recommendations.length > 0,
+  )
+  const followQuery = lastAssistant?.shareQuery?.trim() || ''
   const followUps =
-    lastRecs?.recommendations && shareQuery
-      ? followUpChips(shareQuery, lastRecs.recommendations)
+    latestHasRecs && lastAssistant?.recommendations && followQuery
+      ? followUpChips(followQuery, lastAssistant.recommendations)
       : []
 
   return (
@@ -253,7 +259,7 @@ export function ChatPanel({
       <div className="chat-head">
         <div>
           <p className="chat-title">Asistent výberu</p>
-          <p className="chat-sub">Napíš rozpočet, použitie alebo značku</p>
+          <p className="chat-sub">Napíš kategóriu, rozpočet a použitie</p>
         </div>
         <div className="chat-head-actions">
           {!chatOpen && (
@@ -262,8 +268,7 @@ export function ChatPanel({
             </button>
           )}
           <span className="status-pill" aria-hidden="true">
-            <span className="live-dot" />
-            Online
+            Pripravený
           </span>
         </div>
       </div>
@@ -362,7 +367,7 @@ export function ChatPanel({
         )}
       </div>
 
-      {followUps.length > 0 && !busy && (
+      {followUps.length > 0 ? (
         <div className="suggestions follow-ups" aria-label="Upraviť tipy">
           {followUps.map((s, i) => (
             <button
@@ -377,22 +382,22 @@ export function ChatPanel({
             </button>
           ))}
         </div>
+      ) : (
+        <div className="suggestions" aria-label="Rýchle tipy">
+          {suggestions.map((s, i) => (
+            <button
+              key={s}
+              type="button"
+              className="chip"
+              style={{ animationDelay: `${0.05 * i}s` }}
+              disabled={busy}
+              onClick={() => void send(s, 'suggestion')}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
       )}
-
-      <div className="suggestions" aria-label="Rýchle tipy">
-        {suggestions.map((s, i) => (
-          <button
-            key={s}
-            type="button"
-            className="chip"
-            style={{ animationDelay: `${0.05 * i}s` }}
-            disabled={busy}
-            onClick={() => void send(s, 'suggestion')}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
 
       <form className="composer" onSubmit={onSubmit}>
         <label className="sr-only" htmlFor="chat-input">
