@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 
 const positions = new Map<string, number>()
+const leftKeys = new Set<string>()
 
 function scrollToY(y: number) {
   // `instant` ignores html { scroll-behavior: smooth }, which otherwise
@@ -25,9 +26,9 @@ function scrollToHash(hash: string): boolean {
 
 /**
  * SPA navigations keep the previous window scroll, so related-category links
- * land mid-page. Reset on new routes, honor in-page hashes, and restore the
- * prior position on browser back/forward. Search-only updates (share ?q=)
- * leave the current scroll alone.
+ * land mid-page. Reset on new routes, honor in-page hashes on fresh visits,
+ * and restore the prior position on browser back/forward even if the history
+ * entry still has a hash. Search-only updates (share ?q=) leave scroll alone.
  */
 export function ScrollManager() {
   const { key, pathname, hash } = useLocation()
@@ -35,10 +36,20 @@ export function ScrollManager() {
   const prevPath = useRef(pathname)
   const prevHash = useRef(hash)
   const prevKey = useRef(key)
+  const pendingRestore = useRef<number | null>(null)
+
+  useEffect(() => {
+    const previous = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    return () => {
+      history.scrollRestoration = previous
+    }
+  }, [])
 
   useLayoutEffect(() => {
     if (prevKey.current !== key) {
       positions.set(prevKey.current, positions.get(prevKey.current) ?? window.scrollY)
+      leftKeys.add(prevKey.current)
     }
 
     const pathChanged = prevPath.current !== pathname
@@ -46,18 +57,41 @@ export function ScrollManager() {
     prevPath.current = pathname
     prevHash.current = hash
     prevKey.current = key
+    pendingRestore.current = null
 
     if (!pathChanged && !hashChanged) return
 
-    if (hash && scrollToHash(hash)) return
-
+    // Back/forward should restore the saved offset even when the history
+    // entry still has a hash. Jumping to the hash is for new hash navigations.
     if (navigationType === 'POP') {
       const y = positions.get(key)
-      scrollToY(typeof y === 'number' ? y : 0)
+      // Only restore entries we actually left. A first hash visit can also
+      // arrive as POP, and that should still jump to the section.
+      if (leftKeys.has(key) && typeof y === 'number') {
+        pendingRestore.current = y
+        scrollToY(y)
+        return
+      }
+      if (hash && scrollToHash(hash)) return
+      scrollToY(0)
       return
     }
 
+    if (hash && scrollToHash(hash)) return
+
     scrollToY(0)
+  }, [key, pathname, hash, navigationType])
+
+  useEffect(() => {
+    const y = pendingRestore.current
+    if (y == null) return
+    // Browsers still apply fragment scrolling after POP when the URL has a hash.
+    scrollToY(y)
+    const frame = requestAnimationFrame(() => {
+      scrollToY(y)
+      pendingRestore.current = null
+    })
+    return () => cancelAnimationFrame(frame)
   }, [key, pathname, hash, navigationType])
 
   useLayoutEffect(() => {
