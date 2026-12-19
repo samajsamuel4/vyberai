@@ -235,10 +235,16 @@ export function ChatPanel({
   const lastRecs = [...messages]
     .reverse()
     .find((m) => m.recommendations && m.recommendations.length > 0)
-  const shareQuery = lastRecs?.shareQuery?.trim() || ''
+  const lastAssistant = [...messages]
+    .reverse()
+    .find((m) => m.role === 'assistant')
+  const latestHasRecs = Boolean(
+    lastAssistant?.recommendations && lastAssistant.recommendations.length > 0,
+  )
+  const followQuery = lastAssistant?.shareQuery?.trim() || ''
   const followUps =
-    lastRecs?.recommendations && shareQuery
-      ? followUpChips(shareQuery, lastRecs.recommendations)
+    latestHasRecs && lastAssistant?.recommendations && followQuery
+      ? followUpChips(followQuery, lastAssistant.recommendations)
       : []
 
   return (
@@ -362,22 +368,20 @@ export function ChatPanel({
       </div>
 
       {followUps.length > 0 ? (
-        !busy && (
-          <div className="suggestions follow-ups" aria-label="Upraviť tipy">
-            {followUps.map((s, i) => (
-              <button
-                key={s}
-                type="button"
-                className="chip chip-follow"
-                style={{ animationDelay: `${0.05 * i}s` }}
-                disabled={busy}
-                onClick={() => void send(s, 'suggestion')}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )
+        <div className="suggestions follow-ups" aria-label="Upraviť tipy">
+          {followUps.map((s, i) => (
+            <button
+              key={s}
+              type="button"
+              className="chip chip-follow"
+              style={{ animationDelay: `${0.05 * i}s` }}
+              disabled={busy}
+              onClick={() => void send(s, 'suggestion')}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
       ) : (
         <div className="suggestions" aria-label="Rýchle tipy">
           {suggestions.map((s, i) => (
