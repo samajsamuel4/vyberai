@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChatPanel } from '../components/ChatPanel'
 import { HeroStage } from '../components/HeroStage'
+import { SkipLinks } from '../components/SkipLinks'
 import { CATEGORY_LANDINGS } from '../data/landings'
 import {
   DEFAULT_DESCRIPTION,
@@ -49,6 +50,7 @@ export function HomePage() {
 
   return (
     <div className="page">
+      <SkipLinks extraHref="#spustit-chat" extraLabel="Preskočiť na spustenie chatu" />
       <div className="atmosphere atmosphere-mock" aria-hidden="true">
         <div className="grain" />
       </div>
@@ -66,14 +68,13 @@ export function HomePage() {
           <a href="#o-nas">O nás</a>
           <a href="#technologie">Technológie</a>
           <a href="#bezpecnost">Bezpečnosť</a>
-          <span className="lang-pill" title="Slovenčina">
-            SK
-            <span aria-hidden="true"> ▾</span>
+          <span className="lang-pill" lang="sk">
+            Slovenčina
           </span>
         </nav>
       </header>
 
-      <main id="top" className="hero hero-landing">
+      <main id="obsah" className="hero hero-landing" tabIndex={-1}>
         <div className="hero-copy">
           <p className="brand-hero">VyberAI</p>
           <h1 className="headline">Povedz, čo potrebuješ.</h1>
@@ -83,6 +84,7 @@ export function HomePage() {
           <div className="cta-row">
             <button
               type="button"
+              id="spustit-chat"
               className="cta-primary"
               onClick={() => setFocusToken((n) => n + 1)}
             >

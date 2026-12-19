@@ -249,6 +249,7 @@ export function ChatPanel({
       aria-label="Odporúčací chat"
       data-chat-panel
       hidden={hideWhenClosed && !chatOpen}
+      tabIndex={-1}
     >
       <div className="chat-head">
         <div>
