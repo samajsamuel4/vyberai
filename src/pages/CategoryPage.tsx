@@ -15,7 +15,6 @@ import {
   clearFaqJsonLd,
 } from '../lib/seo'
 import { trackPageView } from '../lib/tracking'
-import { NotFoundPage } from './NotFoundPage'
 
 function formatPrice(eur: number): string {
   return new Intl.NumberFormat('sk-SK', {
@@ -91,7 +90,7 @@ export function CategoryPage() {
     setSearchParams({}, { replace: true })
   }, [landing, searchParams, setSearchParams])
 
-  if (!landing) return <NotFoundPage />
+  if (!landing) return null
 
   const related = relatedLandings(landing)
 
