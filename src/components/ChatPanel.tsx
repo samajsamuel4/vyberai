@@ -172,6 +172,17 @@ export function ChatPanel({
         )
       }
       return true
+    } catch {
+      if (!mountedRef.current) return false
+      setMessages((m) => [
+        ...m,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          text: 'Nepodarilo sa načítať odpoveď. Skús to znova o chvíľu.',
+        },
+      ])
+      return false
     } finally {
       setBusyState(false)
     }
