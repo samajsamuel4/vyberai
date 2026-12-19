@@ -1,8 +1,29 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 
-const positions = new Map<string, number>()
-const leftKeys = new Set<string>()
+type Visit = { href: string; y: number }
+
+const visits: Visit[] = []
+let cursor = 0
+let pendingHashClick = false
+let hashClickNavigation = false
+let listening = false
+
+function hrefNow() {
+  return `${location.pathname}${location.search}${location.hash}`
+}
+
+function ensureVisit() {
+  if (visits.length === 0) {
+    visits.push({ href: hrefNow(), y: window.scrollY })
+    cursor = 0
+  }
+}
+
+function saveVisit() {
+  ensureVisit()
+  visits[cursor] = { href: hrefNow(), y: window.scrollY }
+}
 
 function scrollToY(y: number) {
   // `instant` ignores html { scroll-behavior: smooth }, which otherwise
@@ -24,6 +45,60 @@ function scrollToHash(hash: string): boolean {
   return true
 }
 
+function hashLinkFromEvent(event: Event) {
+  const target = event.target
+  if (!(target instanceof Element)) return null
+  const anchor = target.closest('a')
+  if (!anchor) return null
+  const url = new URL(anchor.href, location.href)
+  if (url.origin !== location.origin) return null
+  if (url.pathname !== location.pathname || url.search !== location.search) return null
+  if (!url.hash || url.hash === location.hash) return null
+  return anchor
+}
+
+function onHashLinkPointerDown(event: Event) {
+  if (!hashLinkFromEvent(event)) return
+  // Capture the offset before the browser focuses or scrolls the hash link.
+  saveVisit()
+}
+
+function onHashLinkClick(event: MouseEvent) {
+  if (!hashLinkFromEvent(event)) return
+  pendingHashClick = true
+}
+
+function onPopState() {
+  ensureVisit()
+  if (pendingHashClick) {
+    pendingHashClick = false
+    hashClickNavigation = true
+    visits.splice(cursor + 1)
+    cursor += 1
+    visits[cursor] = { href: hrefNow(), y: window.scrollY }
+    return
+  }
+
+  const href = hrefNow()
+  if (cursor > 0 && visits[cursor - 1]?.href === href) {
+    cursor -= 1
+    return
+  }
+  if (visits[cursor + 1]?.href === href) {
+    cursor += 1
+    return
+  }
+  if (cursor > 0) cursor -= 1
+}
+
+function listenForHistory() {
+  if (listening) return
+  listening = true
+  window.addEventListener('pointerdown', onHashLinkPointerDown, true)
+  window.addEventListener('click', onHashLinkClick, true)
+  window.addEventListener('popstate', onPopState)
+}
+
 /**
  * SPA navigations keep the previous window scroll, so related-category links
  * land mid-page. Reset on new routes, honor in-page hashes on fresh visits,
@@ -42,6 +117,8 @@ export function ScrollManager() {
   useEffect(() => {
     const previous = history.scrollRestoration
     history.scrollRestoration = 'manual'
+    listenForHistory()
+    ensureVisit()
     return () => {
       history.scrollRestoration = previous
     }
@@ -49,45 +126,47 @@ export function ScrollManager() {
 
   useLayoutEffect(() => {
     const keyChanged = prevKey.current !== key
-    if (keyChanged) {
-      positions.set(prevKey.current, positions.get(prevKey.current) ?? window.scrollY)
-      leftKeys.add(prevKey.current)
-    }
-
     const pathChanged = prevPath.current !== pathname
     const hashChanged = prevHash.current !== hash
     prevPath.current = pathname
     prevHash.current = hash
     prevKey.current = key
     pendingRestore.current = null
+    ensureVisit()
 
     if (skipInitial.current) {
       skipInitial.current = false
+      saveVisit()
       if (hash) scrollToHash(hash)
       return
     }
 
     if (!pathChanged && !hashChanged) return
 
-    // Native <a href="#..."> updates arrive as POP on the current key.
-    // Restore only when back/forward actually moved to another history entry.
-    if (navigationType === 'POP' && keyChanged) {
-      const y = positions.get(key)
-      // Only restore entries we actually left. A first hash visit can also
-      // arrive as POP, and that should still jump to the section.
-      if (leftKeys.has(key) && typeof y === 'number') {
+    if (navigationType === 'PUSH' && keyChanged) {
+      visits.splice(cursor + 1)
+      cursor += 1
+      visits[cursor] = { href: hrefNow(), y: 0 }
+    }
+
+    // Native hash clicks also arrive as POP, but they should open the section.
+    if (hashClickNavigation) {
+      hashClickNavigation = false
+      if (hash && scrollToHash(hash)) {
+        saveVisit()
+        return
+      }
+    }
+
+    if (navigationType === 'POP') {
+      const y = visits[cursor]?.y
+      if (typeof y === 'number') {
         pendingRestore.current = y
         scrollToY(y)
         return
       }
       if (hash && scrollToHash(hash)) return
       scrollToY(0)
-      return
-    }
-
-    // Same-key POP is an in-page hash change, including native header links.
-    if (navigationType === 'POP' && !keyChanged) {
-      if (hash) scrollToHash(hash)
       return
     }
 
@@ -110,14 +189,14 @@ export function ScrollManager() {
 
   useLayoutEffect(() => {
     const save = () => {
-      positions.set(key, window.scrollY)
+      saveVisit()
     }
     save()
     window.addEventListener('scroll', save, { passive: true })
     return () => {
       window.removeEventListener('scroll', save)
     }
-  }, [key])
+  }, [key, pathname, hash])
 
   return null
 }
