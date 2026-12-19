@@ -91,13 +91,17 @@ export async function respondToUser(
     })
 
     if (res.status === 429) {
-      const data = (await res.json().catch(() => null)) as { error?: string } | null
+      let rateError: string | undefined
+      try {
+        const data = (await res.json()) as { error?: string }
+        rateError = data?.error?.trim()
+      } catch (err) {
+        if (isAbortError(err)) throw err
+      }
       return {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        text:
-          data?.error?.trim() ||
-          'Príliš veľa požiadaviek. Skús to znova o chvíľu.',
+        text: rateError || 'Príliš veľa požiadaviek. Skús to znova o chvíľu.',
         mode: 'fallback',
       }
     }
@@ -114,7 +118,9 @@ export async function respondToUser(
     }
     try {
       data = (await res.json()) as typeof data
-    } catch {
+    } catch (err) {
+      // Body read can abort after headers; keep the timeout note, not invalid JSON.
+      if (isAbortError(err)) throw err
       return localFallback(
         userText,
         history,
