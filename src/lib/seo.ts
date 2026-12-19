@@ -17,6 +17,8 @@ export type PageMeta = {
   description: string
   path: string
   noindex?: boolean
+  /** Skip canonical — useful for 404 shells that should not point at home. */
+  omitCanonical?: boolean
 }
 
 function ensureMeta(
@@ -66,7 +68,8 @@ export function applyPageMeta(meta: PageMeta): void {
     'robots',
     meta.noindex ? 'noindex, nofollow' : 'index, follow',
   )
-  ensureCanonical(url)
+  if (!meta.omitCanonical) ensureCanonical(url)
+  else document.querySelector('link[rel="canonical"]')?.remove()
 
   ensureMeta('property', 'og:type', 'website')
   ensureMeta('property', 'og:locale', 'sk_SK')
@@ -189,11 +192,15 @@ export function buildInjectedHead(meta: PageMeta): string {
   const title = escapeHtml(meta.title)
   const description = escapeHtml(meta.description)
   const robots = meta.noindex ? 'noindex, nofollow' : 'index, follow'
-  return [
+  const tags = [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
     `<meta name="robots" content="${robots}" />`,
-    `<link rel="canonical" href="${url}" />`,
+  ]
+  if (!meta.omitCanonical) {
+    tags.push(`<link rel="canonical" href="${url}" />`)
+  }
+  tags.push(
     `<meta property="og:type" content="website" />`,
     `<meta property="og:locale" content="sk_SK" />`,
     `<meta property="og:site_name" content="VyberAI" />`,
@@ -209,7 +216,8 @@ export function buildInjectedHead(meta: PageMeta): string {
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
     `<meta name="twitter:image:alt" content="${escapeHtml(OG_IMAGE_ALT)}" />`,
-  ].join('\n    ')
+  )
+  return tags.join('\n    ')
 }
 
 export function injectHtmlMeta(html: string, meta: PageMeta): string {

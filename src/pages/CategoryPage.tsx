@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ChatPanel } from '../components/ChatPanel'
 import { CATALOG, CATEGORY_LABELS } from '../data/catalog'
 import {
@@ -90,7 +90,7 @@ export function CategoryPage() {
     setSearchParams({}, { replace: true })
   }, [landing, searchParams, setSearchParams])
 
-  if (!landing) return <Navigate to="/" replace />
+  if (!landing) return null
 
   const related = relatedLandings(landing)
 
