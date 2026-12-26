@@ -1,18 +1,18 @@
-import { getIdentity } from '../cursor/identity'
-import { buildAffiliateUrl } from './affiliate'
-import { assertChatCsrf } from './csrf'
+import { getIdentity } from '../cursor/identity.js'
+import { buildAffiliateUrl } from './affiliate.js'
+import { assertChatCsrf } from './csrf.js'
 import {
   generateChatReply,
   hasOpenAiKey,
   type ChatTurn,
   type LlmChatResult,
-} from './llm'
+} from './llm.js'
 import {
   CHAT_LLM_RATE_LIMIT,
   CHAT_RATE_LIMIT,
   checkRateLimit,
   clientIpFromRequest,
-} from './rate-limit'
+} from './rate-limit.js'
 
 export type ChatApiBody = {
   messages?: ChatTurn[]

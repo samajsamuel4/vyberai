@@ -1,4 +1,4 @@
-import { getPublicStatus } from '../server/status'
+import { getPublicStatus } from '../server/status.js'
 
 /** Published Cursor Apps / Vercel host — Web Request handler. */
 export async function GET(): Promise<Response> {
