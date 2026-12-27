@@ -3,8 +3,8 @@
  * Catalog allowlist only — never open-redirect to arbitrary hosts.
  */
 
-import { CATALOG } from '../src/data/catalog'
-import { buildAffiliateUrl, isAffiliateConfigured } from './affiliate'
+import { CATALOG } from '../src/data/catalog.js'
+import { buildAffiliateUrl, isAffiliateConfigured } from './affiliate.js'
 
 export type OutboundOk = {
   ok: true
