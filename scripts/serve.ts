@@ -11,6 +11,7 @@ import {
 } from '../server/read-body.ts'
 import { getPublicStatus } from '../server/status.ts'
 import { getLandingBySlug, knownSpaPaths } from '../src/data/landings.ts'
+import { injectNoscript } from '../src/lib/noscript.ts'
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_TITLE,
@@ -214,19 +215,22 @@ const server = createServer(async (req, res) => {
 
     if (!SPA_PATHS.has(urlPath)) {
       // Never echo the raw request path into HTML attributes (XSS).
-      const notFound = injectHtmlMeta(await readFile(indexPath, 'utf8'), {
-        title: 'Stránka neexistuje — VyberAI',
-        description: 'Táto cesta na VyberAI neexistuje.',
-        path: '/',
-        noindex: true,
-      })
+      const notFound = injectNoscript(
+        injectHtmlMeta(await readFile(indexPath, 'utf8'), {
+          title: 'Stránka neexistuje — VyberAI',
+          description: 'Táto cesta na VyberAI neexistuje.',
+          path: '/',
+          noindex: true,
+        }),
+        '/__not-found',
+      )
       send(res, 404, notFound, 'text/html; charset=utf-8')
       return
     }
 
-    const html = injectHtmlMeta(
-      await readFile(indexPath, 'utf8'),
-      metaForPath(urlPath),
+    const html = injectNoscript(
+      injectHtmlMeta(await readFile(indexPath, 'utf8'), metaForPath(urlPath)),
+      urlPath,
     )
     send(res, 200, html, 'text/html; charset=utf-8')
   } catch (err) {
