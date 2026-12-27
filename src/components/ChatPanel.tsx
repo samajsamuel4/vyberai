@@ -319,6 +319,7 @@ export function ChatPanel({
                               priceEur: rec.product.priceEur,
                               affiliateUrl: rec.affiliateUrl,
                               rank: index + 1,
+                              source: 'chat',
                             })
                           }
                         >

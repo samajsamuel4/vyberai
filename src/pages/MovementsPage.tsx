@@ -18,9 +18,24 @@ function labelFor(e: AnalyticsEvent): string {
     case 'recommendations_shown':
       return `Tipy zobrazené (${e.count})`
     case 'outbound_click':
-      return `Odchod na Alza · ${e.productId}`
+      return `Odchod na Alza · ${e.productId}${
+        e.source ? ` (${e.source})` : ''
+      }`
     case 'share_click':
       return `Zdieľanie tipov · ${e.path}`
+  }
+}
+
+function sourceLabel(src: string): string {
+  switch (src) {
+    case 'chat':
+      return 'chat'
+    case 'compare':
+      return 'porovnanie'
+    case 'landing':
+      return 'landing'
+    default:
+      return src
   }
 }
 
@@ -65,6 +80,12 @@ export function MovementsPage() {
   }
 
   const paths = Object.entries(summary.byPath).sort((a, b) => b[1] - a[1])
+  const products = Object.entries(summary.byProductClicks).sort(
+    (a, b) => b[1] - a[1],
+  )
+  const sources = Object.entries(summary.byOutboundSource).sort(
+    (a, b) => b[1] - a[1],
+  )
 
   return (
     <div className="page">
@@ -109,6 +130,14 @@ export function MovementsPage() {
             <span>odchody na Alza</span>
           </li>
           <li>
+            <strong>
+              {summary.tipToClickRate == null
+                ? '—'
+                : `${summary.tipToClickRate} %`}
+            </strong>
+            <span>kliky / tip batch</span>
+          </li>
+          <li>
             <strong>{summary.shareClicks}</strong>
             <span>zdieľania</span>
           </li>
@@ -121,6 +150,34 @@ export function MovementsPage() {
               {paths.map(([path, count]) => (
                 <li key={path}>
                   <code>{path}</code>
+                  <span>{count}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {products.length > 0 && (
+          <section className="movements-section" aria-label="Produkty">
+            <h2>Kliky podľa produktu</h2>
+            <ul className="movements-paths">
+              {products.slice(0, 12).map(([id, count]) => (
+                <li key={id}>
+                  <code>{id}</code>
+                  <span>{count}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {sources.length > 0 && (
+          <section className="movements-section" aria-label="Zdroje odchodov">
+            <h2>Odchody podľa zdroja</h2>
+            <ul className="movements-paths">
+              {sources.map(([src, count]) => (
+                <li key={src}>
+                  <code>{sourceLabel(src)}</code>
                   <span>{count}</span>
                 </li>
               ))}

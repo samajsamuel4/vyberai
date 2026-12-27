@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { handleChatApi, type ChatApiBody } from '../server/chat-api.ts'
+import { resolveOutbound } from '../server/outbound.ts'
 import {
   BodyTooLargeError,
   InvalidJsonError,
@@ -145,6 +146,25 @@ async function handleApiStatus(req: IncomingMessage, res: ServerResponse) {
   sendJson(res, 200, getPublicStatus())
 }
 
+async function handleApiOut(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== 'GET') {
+    sendJson(res, 405, { error: 'Metóda nie je povolená.' })
+    return
+  }
+  const full = new URL(req.url || '/api/out', 'http://127.0.0.1')
+  const result = resolveOutbound(full.searchParams.get('id'))
+  if (!result.ok) {
+    sendJson(res, result.status, { error: result.error })
+    return
+  }
+  res.writeHead(302, {
+    Location: result.destination,
+    'Cache-Control': 'private, no-store',
+    'Referrer-Policy': 'no-referrer',
+  })
+  res.end()
+}
+
 async function handleApiChat(req: IncomingMessage, res: ServerResponse) {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
@@ -190,6 +210,10 @@ const server = createServer(async (req, res) => {
     const urlPath = cleanPath(req.url || '/')
     if (urlPath === '/api/status') {
       await handleApiStatus(req, res)
+      return
+    }
+    if (urlPath === '/api/out') {
+      await handleApiOut(req, res)
       return
     }
     if (urlPath === '/api/chat') {
