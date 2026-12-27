@@ -10,6 +10,7 @@ import {
   applyPageMeta,
   clearFaqJsonLd,
 } from '../lib/seo'
+import { clampChatText } from '../lib/chat'
 import { trackPageView } from '../lib/tracking'
 
 export function HomePage() {
@@ -41,7 +42,7 @@ export function HomePage() {
   }, [])
 
   useEffect(() => {
-    const q = searchParams.get('q')?.trim()
+    const q = clampChatText(searchParams.get('q') || '')
     if (!q) return
     setAutoSend({ key: Date.now(), text: q })
     setSearchParams({}, { replace: true })
