@@ -70,11 +70,15 @@ try {
   assert.equal(reply.mode, 'fallback')
   assert.ok(reply.recommendations.length > 0, 'chat returns tips')
   for (const rec of reply.recommendations) {
-    const url = new URL(rec.affiliateUrl)
+    const link = new URL(rec.affiliateUrl, `https://${HOST}`)
+    assert.equal(link.pathname, '/api/out')
+    const redirect = await handlers.out.GET(new Request(link))
+    assert.equal(redirect.status, 302)
+    const url = new URL(redirect.headers.get('location'))
     assert.equal(url.origin, 'https://www.alza.sk')
     assert.equal(url.searchParams.get('idp'), 'check-partner-id')
   }
-  console.log('ok: POST /api/chat returns tips with the server affiliate ID')
+  console.log('ok: POST /api/chat tips redirect to Alza with the server affiliate ID')
 
   const invalid = await handlers.chat.POST(chatRequest('{'))
   assert.equal(invalid.status, 400)

@@ -86,6 +86,9 @@ export function MovementsPage() {
   const sources = Object.entries(summary.byOutboundSource).sort(
     (a, b) => b[1] - a[1],
   )
+  const ranks = Object.entries(summary.byOutboundRank).sort(
+    (a, b) => Number(a[0]) - Number(b[0]),
+  )
 
   return (
     <div className="page">
@@ -178,6 +181,20 @@ export function MovementsPage() {
               {sources.map(([src, count]) => (
                 <li key={src}>
                   <code>{sourceLabel(src)}</code>
+                  <span>{count}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {ranks.length > 0 && (
+          <section className="movements-section" aria-label="Poradie tipov">
+            <h2>Odchody podľa poradia tipu</h2>
+            <ul className="movements-paths">
+              {ranks.map(([rank, count]) => (
+                <li key={rank}>
+                  <code>#{rank}</code>
                   <span>{count}</span>
                 </li>
               ))}

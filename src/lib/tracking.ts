@@ -61,6 +61,8 @@ export type AnalyticsSummary = {
   byPath: Record<string, number>
   byProductClicks: Record<string, number>
   byOutboundSource: Record<string, number>
+  /** Tip CTA clicks by recommendation rank ("1", "2", …). Excludes landing samples. */
+  byOutboundRank: Record<string, number>
   recent: AnalyticsEvent[]
 }
 
@@ -204,6 +206,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
   const byPath: Record<string, number> = {}
   const byProductClicks: Record<string, number> = {}
   const byOutboundSource: Record<string, number> = {}
+  const byOutboundRank: Record<string, number> = {}
   let pageViews = 0
   let chatStarts = 0
   let recommendationsShown = 0
@@ -230,7 +233,12 @@ export function getAnalyticsSummary(): AnalyticsSummary {
           const src = e.source || 'unknown'
           byOutboundSource[src] = (byOutboundSource[src] || 0) + 1
         }
-        if (isTipOutboundSource(e.source)) tipOutboundClicks += 1
+        if (isTipOutboundSource(e.source)) {
+          tipOutboundClicks += 1
+          // Tip rank only — landing samples are not chat tip positions.
+          const rankKey = String(e.rank || 0)
+          byOutboundRank[rankKey] = (byOutboundRank[rankKey] || 0) + 1
+        }
         break
       case 'share_click':
         shareClicks += 1
@@ -253,6 +261,7 @@ export function getAnalyticsSummary(): AnalyticsSummary {
     byPath,
     byProductClicks,
     byOutboundSource,
+    byOutboundRank,
     recent: events.slice(-40).reverse(),
   }
 }

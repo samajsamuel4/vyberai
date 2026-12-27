@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS } from '../data/catalog'
+import { buildOutboundHref } from '../lib/affiliate'
 import type { Recommendation } from '../lib/recommend'
 import { trackAffiliateClick } from '../lib/tracking'
 
@@ -121,7 +122,7 @@ export function ProductCompare({ recommendations }: Props) {
                 <td key={`${rec.product.id}-cta`}>
                   <a
                     className="compare-cta"
-                    href={rec.affiliateUrl}
+                    href={buildOutboundHref(rec.product.id)}
                     target="_blank"
                     rel="noopener noreferrer sponsored"
                     onClick={() =>
@@ -130,7 +131,7 @@ export function ProductCompare({ recommendations }: Props) {
                         productName: rec.product.name,
                         category: rec.product.category,
                         priceEur: rec.product.priceEur,
-                        affiliateUrl: rec.affiliateUrl,
+                        affiliateUrl: buildOutboundHref(rec.product.id),
                         rank: index + 1,
                         source: 'compare',
                       })

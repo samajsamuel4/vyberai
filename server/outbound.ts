@@ -22,6 +22,11 @@ export type OutboundErr = {
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/i
 
+/** Same-origin path used in chat / compare CTAs. */
+export function outboundPath(productId: string): string {
+  return `/api/out?id=${encodeURIComponent(productId.trim())}`
+}
+
 /**
  * Resolve a catalog product id to an Alza affiliate URL.
  * Unknown / malformed ids return 404 — no open redirect.
