@@ -239,14 +239,14 @@ export function CategoryPage() {
           <h2 id="faq-title" className="landing-section-title">
             Časté otázky
           </h2>
-          <dl className="faq-list">
+          <div className="faq-list">
             {landing.faq.map((item) => (
-              <div key={item.question} className="faq-item">
-                <dt>{item.question}</dt>
-                <dd>{item.answer}</dd>
-              </div>
+              <details key={item.question} className="faq-item">
+                <summary>{item.question}</summary>
+                <p>{item.answer}</p>
+              </details>
             ))}
-          </dl>
+          </div>
         </section>
       </main>
 
