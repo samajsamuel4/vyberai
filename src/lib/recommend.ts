@@ -3,8 +3,8 @@ import {
   getProductFeed,
   type Product,
   type ProductCategory,
-} from '../data/catalog'
-import { buildOutboundHref } from './affiliate'
+} from '../data/catalog.js'
+import { buildOutboundHref } from './affiliate.js'
 
 export type Recommendation = {
   product: Product

@@ -1,4 +1,4 @@
-import { resolveOutbound } from '../server/outbound'
+import { resolveOutbound } from '../server/outbound.js'
 
 /**
  * Published Cursor Apps / Vercel host — Web Request handler.

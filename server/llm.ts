@@ -1,10 +1,10 @@
-import { getProductFeed, type Product } from '../src/data/catalog'
-import { buildAffiliateUrl } from './affiliate'
+import { getProductFeed, type Product } from '../src/data/catalog.js'
+import { buildAffiliateUrl } from './affiliate.js'
 import {
   adviseUser,
   filterRecommendationsToIntent,
   type Recommendation,
-} from '../src/lib/recommend'
+} from '../src/lib/recommend.js'
 
 export type ChatTurn = {
   role: 'user' | 'assistant'
