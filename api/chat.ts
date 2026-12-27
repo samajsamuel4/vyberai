@@ -1,9 +1,9 @@
-import { handleChatApi, type ChatApiBody } from '../server/chat-api'
+import { handleChatApi, type ChatApiBody } from '../server/chat-api.js'
 import {
   BodyTooLargeError,
   InvalidJsonError,
   readJsonFromWebRequest,
-} from '../server/read-body'
+} from '../server/read-body.js'
 
 function jsonResponse(
   status: number,
