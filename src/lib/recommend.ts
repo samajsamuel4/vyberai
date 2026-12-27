@@ -828,7 +828,7 @@ export function recommendProducts(userMessage: string, limit = 3): Recommendatio
 }
 
 export function greetingReply(): string {
-  return 'Ahoj! Som VyberAI — tipujem podľa parametrov a recenzií v katalógu (bez OpenAI kľúča). Napíš napríklad „notebook do 800 € na školu“ alebo „slúchadlá s ANC“.'
+  return 'Ahoj! Som VyberAI — podľa rozpočtu a použitia ti navrhnem 1–3 tipy z katalógu. Napíš napríklad „notebook do 800 € na školu“ alebo „slúchadlá s ANC“.'
 }
 
 export function buildAssistantReply(userMessage: string, recs: Recommendation[]): string {
