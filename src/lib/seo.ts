@@ -12,11 +12,23 @@ export const OG_IMAGE_WIDTH = 1200
 export const OG_IMAGE_HEIGHT = 630
 export const OG_IMAGE_ALT = 'VyberAI — AI výber elektroniky s tipmi na Alza.sk'
 
+export const JSONLD_WEBSITE_ID = 'vyberai-jsonld-website'
+export const JSONLD_FAQ_ID = 'vyberai-jsonld-faq'
+export const JSONLD_BREADCRUMB_ID = 'vyberai-jsonld-breadcrumb'
+
+export type FaqItem = { question: string; answer: string }
+
 export type PageMeta = {
   title: string
   description: string
   path: string
   noindex?: boolean
+  /** Emit WebSite JSON-LD (home). */
+  websiteJsonLd?: boolean
+  /** FAQ entries → FAQPage JSON-LD. */
+  faq?: FaqItem[]
+  /** Category title → BreadcrumbList JSON-LD. */
+  breadcrumbTitle?: string
 }
 
 function ensureMeta(
@@ -55,6 +67,98 @@ function ensureJsonLd(id: string, data: Record<string, unknown>): void {
   script.textContent = JSON.stringify(data)
 }
 
+export function buildWebsiteJsonLd(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'VyberAI',
+    url: SITE_ORIGIN,
+    inLanguage: 'sk-SK',
+    description: DEFAULT_DESCRIPTION,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${SITE_ORIGIN}/?q={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  }
+}
+
+export function buildFaqJsonLd(
+  path: string,
+  faq: FaqItem[],
+): Record<string, unknown> | null {
+  if (!faq.length) return null
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+    url: `${SITE_ORIGIN}${sanitizeMetaPath(path)}`,
+  }
+}
+
+export function buildBreadcrumbJsonLd(
+  path: string,
+  title: string,
+): Record<string, unknown> | null {
+  const safe = sanitizeMetaPath(path)
+  if (safe === '/') return null
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'VyberAI',
+        item: `${SITE_ORIGIN}/`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: title,
+        item: `${SITE_ORIGIN}${safe}`,
+      },
+    ],
+  }
+}
+
+/** Escape JSON so it is safe inside a `<script type="application/ld+json">` tag. */
+export function escapeJsonLd(json: string): string {
+  return json.replaceAll('<', '\\u003c')
+}
+
+function jsonLdScriptTag(id: string, data: Record<string, unknown>): string {
+  return `<script type="application/ld+json" id="${id}">${escapeJsonLd(JSON.stringify(data))}</script>`
+}
+
+/** Static HTML JSON-LD block for crawlers (home WebSite / category FAQ + breadcrumb). */
+export function buildInjectedJsonLd(meta: PageMeta): string {
+  const parts: string[] = []
+  if (meta.websiteJsonLd) {
+    parts.push(jsonLdScriptTag(JSONLD_WEBSITE_ID, buildWebsiteJsonLd()))
+  }
+  const faq = meta.faq?.length
+    ? buildFaqJsonLd(meta.path, meta.faq)
+    : null
+  if (faq) {
+    parts.push(jsonLdScriptTag(JSONLD_FAQ_ID, faq))
+  }
+  if (meta.breadcrumbTitle) {
+    const crumb = buildBreadcrumbJsonLd(meta.path, meta.breadcrumbTitle)
+    if (crumb) {
+      parts.push(jsonLdScriptTag(JSONLD_BREADCRUMB_ID, crumb))
+    }
+  }
+  return parts.join('\n    ')
+}
+
 export function applyPageMeta(meta: PageMeta): void {
   const url = absolutePageUrl(meta.path)
   const image = `${SITE_ORIGIN}${OG_IMAGE_PATH}`
@@ -87,73 +191,27 @@ export function applyPageMeta(meta: PageMeta): void {
 }
 
 export function applyHomeJsonLd(): void {
-  ensureJsonLd('vyberai-jsonld-website', {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: 'VyberAI',
-    url: SITE_ORIGIN,
-    inLanguage: 'sk-SK',
-    description: DEFAULT_DESCRIPTION,
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: `${SITE_ORIGIN}/?q={search_term_string}`,
-      'query-input': 'required name=search_term_string',
-    },
-  })
+  ensureJsonLd(JSONLD_WEBSITE_ID, buildWebsiteJsonLd())
 }
 
-export function applyFaqJsonLd(
-  path: string,
-  faq: { question: string; answer: string }[],
-): void {
-  if (!faq.length) return
-  ensureJsonLd('vyberai-jsonld-faq', {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faq.map((item) => ({
-      '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: item.answer,
-      },
-    })),
-    url: `${SITE_ORIGIN}${path}`,
-  })
+export function applyFaqJsonLd(path: string, faq: FaqItem[]): void {
+  const data = buildFaqJsonLd(path, faq)
+  if (!data) return
+  ensureJsonLd(JSONLD_FAQ_ID, data)
 }
 
 export function clearFaqJsonLd(): void {
-  document.getElementById('vyberai-jsonld-faq')?.remove()
+  document.getElementById(JSONLD_FAQ_ID)?.remove()
 }
 
-export function applyBreadcrumbJsonLd(
-  path: string,
-  title: string,
-): void {
-  const safe = sanitizeMetaPath(path)
-  if (safe === '/') return
-  ensureJsonLd('vyberai-jsonld-breadcrumb', {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: 'VyberAI',
-        item: `${SITE_ORIGIN}/`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 2,
-        name: title,
-        item: `${SITE_ORIGIN}${safe}`,
-      },
-    ],
-  })
+export function applyBreadcrumbJsonLd(path: string, title: string): void {
+  const data = buildBreadcrumbJsonLd(path, title)
+  if (!data) return
+  ensureJsonLd(JSONLD_BREADCRUMB_ID, data)
 }
 
 export function clearBreadcrumbJsonLd(): void {
-  document.getElementById('vyberai-jsonld-breadcrumb')?.remove()
+  document.getElementById(JSONLD_BREADCRUMB_ID)?.remove()
 }
 
 /** Escape text for safe HTML attribute / text node injection on the server. */
@@ -189,7 +247,7 @@ export function buildInjectedHead(meta: PageMeta): string {
   const title = escapeHtml(meta.title)
   const description = escapeHtml(meta.description)
   const robots = meta.noindex ? 'noindex, nofollow' : 'index, follow'
-  return [
+  const parts = [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
     `<meta name="robots" content="${robots}" />`,
@@ -209,7 +267,10 @@ export function buildInjectedHead(meta: PageMeta): string {
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
     `<meta name="twitter:image:alt" content="${escapeHtml(OG_IMAGE_ALT)}" />`,
-  ].join('\n    ')
+  ]
+  const jsonLd = buildInjectedJsonLd(meta)
+  if (jsonLd) parts.push(jsonLd)
+  return parts.join('\n    ')
 }
 
 export function injectHtmlMeta(html: string, meta: PageMeta): string {
@@ -222,9 +283,11 @@ export function injectHtmlMeta(html: string, meta: PageMeta): string {
   // Drop any prior OG/Twitter stubs so injection is authoritative.
   out = out.replace(/<meta\s+property="og:[^"]+"[^>]*>/gi, '')
   out = out.replace(/<meta\s+name="twitter:[^"]+"[^>]*>/gi, '')
+  // Drop prior VyberAI JSON-LD so rebuilds stay idempotent.
   out = out.replace(
-    /<head([^>]*)>/i,
-    `<head$1>\n    ${block}`,
+    /<script\s+type="application\/ld\+json"\s+id="vyberai-jsonld-[^"]+"[^>]*>[\s\S]*?<\/script>/gi,
+    '',
   )
+  out = out.replace(/<head([^>]*)>/i, `<head$1>\n    ${block}`)
   return out
 }
