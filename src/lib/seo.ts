@@ -12,6 +12,9 @@ export const OG_IMAGE_WIDTH = 1200
 export const OG_IMAGE_HEIGHT = 630
 export const OG_IMAGE_ALT = 'VyberAI — AI výber elektroniky s tipmi na Alza.sk'
 
+export const THEME_COLOR = '#08090a'
+export const HERO_IMAGE_PATH = '/hero-devices.jpg'
+
 export type PageMeta = {
   title: string
   description: string
@@ -44,6 +47,23 @@ function ensureCanonical(url: string): void {
   link.setAttribute('href', url)
 }
 
+function syncHeroPreload(path: string, noindex?: boolean): void {
+  const selector = `link[rel="preload"][href="${HERO_IMAGE_PATH}"]`
+  const existing = document.querySelector(selector)
+  if (path !== '/' || noindex) {
+    existing?.remove()
+    return
+  }
+  if (existing) return
+  const link = document.createElement('link')
+  link.setAttribute('rel', 'preload')
+  link.setAttribute('as', 'image')
+  link.setAttribute('href', HERO_IMAGE_PATH)
+  link.setAttribute('type', 'image/jpeg')
+  link.setAttribute('fetchpriority', 'high')
+  document.head.appendChild(link)
+}
+
 function ensureJsonLd(id: string, data: Record<string, unknown>): void {
   let script = document.getElementById(id)
   if (!script) {
@@ -66,7 +86,10 @@ export function applyPageMeta(meta: PageMeta): void {
     'robots',
     meta.noindex ? 'noindex, nofollow' : 'index, follow',
   )
+  ensureMeta('name', 'theme-color', THEME_COLOR)
+  ensureMeta('name', 'color-scheme', 'dark')
   ensureCanonical(url)
+  syncHeroPreload(sanitizeMetaPath(meta.path), meta.noindex)
 
   ensureMeta('property', 'og:type', 'website')
   ensureMeta('property', 'og:locale', 'sk_SK')
@@ -189,11 +212,21 @@ export function buildInjectedHead(meta: PageMeta): string {
   const title = escapeHtml(meta.title)
   const description = escapeHtml(meta.description)
   const robots = meta.noindex ? 'noindex, nofollow' : 'index, follow'
+  const safePath = sanitizeMetaPath(meta.path)
+  const heroPreload =
+    safePath === '/' && !meta.noindex
+      ? [
+          `<link rel="preload" as="image" href="${HERO_IMAGE_PATH}" type="image/jpeg" fetchpriority="high" />`,
+        ]
+      : []
   return [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
     `<meta name="robots" content="${robots}" />`,
+    `<meta name="theme-color" content="${THEME_COLOR}" />`,
+    `<meta name="color-scheme" content="dark" />`,
     `<link rel="canonical" href="${url}" />`,
+    ...heroPreload,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:locale" content="sk_SK" />`,
     `<meta property="og:site_name" content="VyberAI" />`,
@@ -218,7 +251,13 @@ export function injectHtmlMeta(html: string, meta: PageMeta): string {
   out = out.replace(/<title>[^<]*<\/title>/i, '')
   out = out.replace(/<meta\s+name="description"[^>]*>/i, '')
   out = out.replace(/<meta\s+name="robots"[^>]*>/i, '')
+  out = out.replace(/<meta\s+name="theme-color"[^>]*>/i, '')
+  out = out.replace(/<meta\s+name="color-scheme"[^>]*>/i, '')
   out = out.replace(/<link\s+rel="canonical"[^>]*>/i, '')
+  out = out.replace(
+    /<link[^>]+href="\/hero-devices\.jpg"[^>]*>/gi,
+    '',
+  )
   // Drop any prior OG/Twitter stubs so injection is authoritative.
   out = out.replace(/<meta\s+property="og:[^"]+"[^>]*>/gi, '')
   out = out.replace(/<meta\s+name="twitter:[^"]+"[^>]*>/gi, '')
