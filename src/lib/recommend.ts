@@ -213,29 +213,77 @@ function normalize(text: string): string {
 
 function extractBudgets(raw: string): { maxBudget: number | null; minBudget: number | null } {
   const n = normalize(raw)
-  let maxBudget: number | null = null
-  let minBudget: number | null = null
+  const STORAGE_CAP = new Set([8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096])
 
-  const maxPatterns = [
-    /(?:lacnejsi[ea]?|lacnejsie|cheaper)\s*(?:nez|než|than)?\s*(\d{2,5})\s*(?:€|eur|e)?/,
-    /(?:do|max|pod|budget|rozpocet|za|nez|než)\s*(\d{2,5})\s*(?:€|eur|e)?/,
-    /(\d{2,5})\s*(?:€|eur)/,
-  ]
-  for (const re of maxPatterns) {
-    const m = n.match(re)
-    if (m) {
-      const value = Number(m[1])
-      if (value >= 20 && value <= 10000) {
-        maxBudget = value
-        break
-      }
+  const isCurrency = (after: string) => /^(?:€|euros?|eur|e)(?![a-z0-9])/i.test(after)
+  const isSpecUnit = (after: string, value: number) => {
+    // Capacity/freq/size + non-price quantities (warranty, delivery, inches inflection).
+    if (
+      /^(?:gb|g\.?b|tb|hz|mhz|ghz|mp|mpx|palc\w*|inch|mesiac\w*|mes\.?|dn[iy]\w*|den\b|rok\w*|ks\b|kus\w*|core|jadier|watt|w\b|kg)\b/i.test(
+        after,
+      )
+    ) {
+      return true
     }
+    // “aspoň 512 ssd/ram” is capacity; “od 800 ssd” stays a euro amount.
+    if (/^(?:ssd|ram)\b/i.test(after) && STORAGE_CAP.has(value)) return true
+    return false
+  }
+  const isPriceNumber = (value: number, after: string) => {
+    if (value < 20 || value > 10000) return false
+    if (isCurrency(after)) return true
+    if (isSpecUnit(after, value)) return false
+    return true
   }
 
-  const minMatch = n.match(/(?:od|min|aspon)\s*(\d{2,5})\s*(?:€|eur|e)?/)
-  if (minMatch) {
-    const value = Number(minMatch[1])
-    if (value >= 20 && value <= 10000) minBudget = value
+  // Floors first — real minBudget (not capacity specs) gates bare-euro ceilings later.
+  let minCurrency: number | null = null
+  let minBare: number | null = null
+  const minRe = /(?<![a-z])(?:od|min|aspon)\s*(\d{2,5})(?!\d)/g
+  let minHit: RegExpExecArray | null
+  while ((minHit = minRe.exec(n)) !== null) {
+    const value = Number(minHit[1])
+    const after = n.slice(minHit.index + minHit[0].length).replace(/^\s+/, '')
+    if (!isPriceNumber(value, after)) continue
+    if (isCurrency(after)) minCurrency = Math.max(minCurrency ?? 0, value)
+    else minBare = Math.max(minBare ?? 0, value)
+  }
+  const minBudget = minCurrency ?? minBare
+
+  // Keyword ceilings: skip non-price units; prefer €-marked over bare (e.g. do 24 mesiacov → do 1000 €).
+  let maxCurrency: number | null = null
+  let maxBare: number | null = null
+  const maxRe =
+    /(?:lacnejsi[ea]?|lacnejsie|cheaper)\s*(?:nez|než|than)?\s*(\d{2,5})(?!\d)|(?:najviac|maximalne|max\.?|do\s*cca|do|max|pod|budget|rozpocet|za|nez|než)\s*(\d{2,5})(?!\d)/g
+  let maxHit: RegExpExecArray | null
+  while ((maxHit = maxRe.exec(n)) !== null) {
+    const value = Number(maxHit[1] ?? maxHit[2])
+    const after = n.slice(maxHit.index + maxHit[0].length).replace(/^\s+/, '')
+    if (!isPriceNumber(value, after)) continue
+    if (isCurrency(after)) {
+      maxCurrency = value
+      break
+    }
+    if (maxBare == null) maxBare = value
+  }
+  let maxBudget: number | null = maxCurrency ?? maxBare
+
+  // Bare "800 €" (currency required). Skip floor amounts. If a real price floor exists,
+  // require a ceiling cue before the amount (not a later product price).
+  if (maxBudget == null) {
+    const CEILING_BEFORE =
+      /(?:najviac|maximalne|max\.?|do\s*cca|do|max|pod|budget|rozpocet|za|nez|než|lacnejsi[ea]?|lacnejsie|cheaper)\s*$/i
+    const bareMaxRe = /(\d{2,5})\s*(?:€|euros?|eur)/g
+    let bareHit: RegExpExecArray | null
+    while ((bareHit = bareMaxRe.exec(n)) !== null) {
+      const value = Number(bareHit[1])
+      if (value < 20 || value > 10000) continue
+      const before = n.slice(0, bareHit.index).replace(/\s+$/, '')
+      if (/(?:^|[^a-z])(?:od|min|aspon)$/i.test(before)) continue
+      if (minBudget != null && !CEILING_BEFORE.test(before)) continue
+      maxBudget = value
+      break
+    }
   }
 
   return { maxBudget, minBudget }
@@ -611,6 +659,20 @@ function scoreProduct(product: Product, intent: ParsedIntent): number {
   }
   if (intent.tags.includes('anc') && !product.tags.includes('anc')) {
     score -= 10
+  }
+
+  // "lacný herný …" (budget + gaming, no max cap): prefer cheaper gaming SKUs
+  // without tagging mid-tier gaming laptops as everyday `budget` (that misroutes lacný notebook).
+  // Still apply when a min floor is set — but only to products that meet it (under-floor
+  // picks keep the minBudget penalty and must not get this discount).
+  if (
+    intent.tags.includes('budget') &&
+    intent.tags.includes('gaming') &&
+    intent.maxBudget == null &&
+    product.tags.includes('gaming') &&
+    (intent.minBudget == null || product.priceEur >= intent.minBudget)
+  ) {
+    score += Math.max(0, Math.round((1000 - product.priceEur) / 10))
   }
 
   for (const brand of intent.brands) {
