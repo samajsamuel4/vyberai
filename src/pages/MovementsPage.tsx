@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { SkipLinks } from '../components/SkipLinks'
 import { applyPageMeta } from '../lib/seo'
 import {
   clearAnalytics,
@@ -68,6 +69,7 @@ export function MovementsPage() {
 
   return (
     <div className="page">
+      <SkipLinks />
       <div className="atmosphere" aria-hidden="true">
         <div className="glow glow-a" />
         <div className="glow glow-b" />
@@ -83,7 +85,7 @@ export function MovementsPage() {
         <p className="affiliate-note">Lokálne pohyby</p>
       </header>
 
-      <main className="movements">
+      <main id="obsah" className="movements" tabIndex={-1}>
         <p className="landing-brand">VyberAI</p>
         <h1 className="landing-headline">Pohyby na stránke</h1>
         <p className="landing-lede">

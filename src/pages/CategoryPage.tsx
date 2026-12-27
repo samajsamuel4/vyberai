@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChatPanel } from '../components/ChatPanel'
+import { SkipLinks } from '../components/SkipLinks'
 import { CATALOG, CATEGORY_LABELS } from '../data/catalog'
 import {
   CATEGORY_LANDINGS,
@@ -105,6 +106,7 @@ export function CategoryPage() {
 
   return (
     <div className="page">
+      <SkipLinks extraHref="#chat" extraLabel="Preskočiť na chat" />
       <div className="atmosphere atmosphere-mock" aria-hidden="true">
         <div className="grain" />
       </div>
@@ -117,7 +119,7 @@ export function CategoryPage() {
         <p className="affiliate-note">Affiliate partner Alza.sk</p>
       </header>
 
-      <main className="landing">
+      <main id="obsah" className="landing" tabIndex={-1}>
         <nav className="landing-breadcrumb" aria-label="Navigácia">
           <Link to="/">VyberAI</Link>
           <span aria-hidden="true"> / </span>
