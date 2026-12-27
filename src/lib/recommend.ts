@@ -836,3 +836,115 @@ export function buildAssistantReply(userMessage: string, recs: Recommendation[])
   if (recs.length === 0) return advice.text
   return buildRecommendText(parseIntent(userMessage), recs)
 }
+
+const CLARIFY_CATEGORY_CHIPS: Partial<Record<ProductCategory, string[]>> = {
+  notebook: [
+    'do 800 € na školu',
+    'na hry do 1000 €',
+    'ľahký na prácu',
+  ],
+  telefon: ['do 400 €', 's dobrým foťákom', 'lacný Android'],
+  sluchadla: ['s ANC do 150 €', 'do 80 €', 'na šport'],
+  monitor: ['do 300 € na home office', 'herný 144 Hz', 'do 200 €'],
+  tablet: ['na poznámky do 450 €', 'do 300 €', 'do 350 € na médiá'],
+  klavesnica: ['mechanická do 100 €', 'tichá na office', 'do 60 €'],
+  mys: ['herná do 50 €', 'tichá na office', 'do 30 €'],
+  ssd: ['1 TB do 100 €', 'externý do 80 €', 'do 50 €'],
+  tv: ['do 500 €', 'OLED do 1300 €', 'do 700 €'],
+  'herna-konzola': ['na hry do 500 €', 'prenosná do 400 €', 'do 300 €'],
+}
+
+/** Raise budget when category+cap already clarified (catalog floor too high). */
+function budgetRecoveryChips(cat: ProductCategory, maxBudget: number): string[] {
+  const floor = getProductFeed()
+    .filter((p) => p.category === cat)
+    .sort((a, b) => a.priceEur - b.priceEur)[0]?.priceEur
+  const sample = CLARIFY_CATEGORY_CHIPS[cat]?.[0]
+  if (floor != null && maxBudget < floor) {
+    const mid = Math.ceil((floor * 1.25) / 50) * 50
+    return [`do ${floor} €`, `do ${mid} €`, sample ?? `do ${mid + 100} €`]
+  }
+  const step = maxBudget < 200 ? 50 : maxBudget < 500 ? 100 : 200
+  const higher = maxBudget + step
+  return [
+    `do ${higher} €`,
+    `do ${higher + step} €`,
+    sample ?? `do ${higher + step * 2} €`,
+  ]
+}
+
+/**
+ * One-tap follow-ups after a clarify turn — short phrases that merge with chat history.
+ * Full starter phrases when history has no category yet.
+ */
+export function buildClarifyChips(
+  userMessage: string,
+  priorUserTexts: string[] = [],
+): string[] {
+  const intent = resolveIntentFromHistory(userMessage, priorUserTexts)
+  const cat = intent.categories[0]
+
+  if (cat && !hasNarrowingSignal(intent)) {
+    return (CLARIFY_CATEGORY_CHIPS[cat] ?? ['do 300 €', 'do 500 €', 'lacnejšie']).slice(
+      0,
+      3,
+    )
+  }
+
+  // Category already known (budget/brand/tag) but advise still clarified — stay in-category.
+  if (cat) {
+    if (intent.maxBudget != null) {
+      return budgetRecoveryChips(cat, intent.maxBudget)
+    }
+    return (CLARIFY_CATEGORY_CHIPS[cat] ?? ['do 300 €', 'do 500 €', 'lacnejšie']).slice(
+      0,
+      3,
+    )
+  }
+
+  if (intent.maxBudget != null) {
+    const b = intent.maxBudget
+    return [
+      `notebook do ${b} €`,
+      `telefón do ${b} €`,
+      `slúchadlá do ${b} €`,
+    ]
+  }
+
+  if (intent.brands.length > 0) {
+    const brand = intent.brands[0]
+    const label = brand.charAt(0).toUpperCase() + brand.slice(1)
+    return [`${label} notebook`, `${label} telefón`, `${label} tablet`]
+  }
+
+  if (intent.tags.includes('gaming')) {
+    return [
+      'herný notebook do 1000 €',
+      'herná myš do 50 €',
+      'herný monitor do 300 €',
+    ]
+  }
+
+  if (intent.tags.includes('budget')) {
+    return ['lacný notebook', 'lacný telefón', 'lacné slúchadlá']
+  }
+
+  if (intent.tags.includes('fotenie')) {
+    return [
+      'telefón s dobrým foťákom',
+      'telefón do 500 €',
+      'tablet do 350 € na médiá',
+    ]
+  }
+
+  if (intent.tags.includes('anc')) {
+    return ['slúchadlá s ANC do 150 €', 'slúchadlá do 80 €', 'slúchadlá na šport']
+  }
+
+  // Greeting / empty intent — point at proven starter queries
+  return [
+    'Notebook do 800 € na školu',
+    'Slúchadlá s ANC do 150 €',
+    'Telefón s dobrým foťákom',
+  ]
+}
