@@ -1,5 +1,5 @@
-import { isAffiliateConfigured } from './affiliate'
-import { hasOpenAiKey } from './llm'
+import { isAffiliateConfigured } from './affiliate.js'
+import { hasOpenAiKey } from './llm.js'
 
 /** Public booleans only — never return secret values. */
 export function getPublicStatus() {
