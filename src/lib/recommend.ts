@@ -83,7 +83,9 @@ const CATEGORY_KEYWORDS: { category: ProductCategory; words: string[] }[] = [
   },
   {
     category: 'tv',
-    words: ['tv', 'televizor', 'televízor', 'oled', 'qled', 'televizia', 'televízia'],
+    // Panel words (oled/qled) are tags + soft TV cues — not hard category, so
+    // “OLED telefón” stays phone-only instead of also matching TVs.
+    words: ['tv', 'televizor', 'televízor', 'televizia', 'televízia'],
   },
   {
     category: 'herna-konzola',
@@ -104,6 +106,9 @@ const TAG_KEYWORDS: { tag: string; words: string[] }[] = [
   { tag: 'gaming', words: ['gaming', 'herny', 'herný', 'hry', 'hrať', 'hrat', 'esport'] },
   { tag: 'fotenie', words: ['foto', 'foťák', 'fotak', 'kamera', 'fotenie', 'leica'] },
   { tag: 'anc', words: ['anc', 'hluk', 'potlačen', 'potlacen', 'noise cancell', 'noise-canc'] },
+  // Panel tech — also category cues for TV; as tags they narrow “OLED televízor” past clarify.
+  { tag: 'oled', words: ['oled'] },
+  { tag: 'qled', words: ['qled'] },
   {
     tag: 'budget',
     words: ['lacny', 'lacný', 'lacne', 'lacné', 'lacno', 'lacnú', 'najlacnej', 'rozumn', 'lacnej'],
@@ -271,7 +276,17 @@ function softCategoriesFrom(n: string): ProductCategory[] {
   if (n.includes('poznamk') || n.includes('stylus')) {
     categories.push('tablet')
   }
+  // Bare “OLED” / “QLED” (not AMOLED) → soft TV when no hard category is present.
+  // Leading boundary only — allows Slovak inflections (OLEDom, OLEDový).
+  if (hasPanelToken(n, 'oled') || hasPanelToken(n, 'qled')) {
+    categories.push('tv')
+  }
   return categories
+}
+
+/** Leading letter boundary only (keeps amoled out; allows OLEDom / OLEDový). */
+function hasPanelToken(n: string, panel: 'oled' | 'qled'): boolean {
+  return new RegExp(`(?<![a-z])${panel}`).test(n)
 }
 
 function parseTurn(message: string): ParsedTurn {
@@ -287,6 +302,10 @@ function parseTurn(message: string): ParsedTurn {
 
   const tags: string[] = []
   for (const row of TAG_KEYWORDS) {
+    if (row.tag === 'oled' || row.tag === 'qled') {
+      if (hasPanelToken(n, row.tag)) tags.push(row.tag)
+      continue
+    }
     if (row.words.some((w) => n.includes(normalize(w)))) {
       tags.push(row.tag)
     }
@@ -326,6 +345,7 @@ function hasNarrowingSignal(intent: ParsedIntent): boolean {
   return false
 }
 
+// Panel tags (oled/qled) stay sticky across turns — not in this replace set.
 const USE_CASE_FOCUS_TAGS = [
   'gaming',
   'fotenie',
@@ -365,7 +385,7 @@ function resolveIntentFromHistory(
   let minBudget: number | null = null
   let brands: string[] = []
   let tags: string[] = []
-  const tokens: string[] = []
+  let tokens: string[] = []
 
   for (const turn of turns) {
     if (turn.hardCategories.length > 0) {
@@ -424,6 +444,36 @@ function resolveIntentFromHistory(
       }
     }
   }
+
+  // Panel tags: walk forward with running category. Accept a panel mention only
+  // when the category *after that turn* is TV (for TV intents) — bare “QLED”
+  // while still on telefón must not overwrite an earlier TV panel.
+  const PANEL_TAGS = ['oled', 'qled'] as const
+  let panelsFromLastPanelTurn: string[] = []
+  let runningCats: ProductCategory[] = []
+  for (const turn of turns) {
+    if (turn.hardCategories.length > 0) {
+      runningCats = turn.hardCategories
+    } else if (runningCats.length === 0 && turn.categories.length > 0) {
+      runningCats = turn.categories
+    }
+    const panels = turn.tags.filter((t) =>
+      (PANEL_TAGS as readonly string[]).includes(t),
+    )
+    if (panels.length === 0) continue
+    if (categories.includes('tv') && !runningCats.includes('tv')) continue
+    panelsFromLastPanelTurn = panels
+  }
+  tags = tags.filter((t) => !(PANEL_TAGS as readonly string[]).includes(t))
+  for (const t of panelsFromLastPanelTurn) {
+    if (!tags.includes(t)) tags.push(t)
+  }
+  // Drop ignored panel tokens so they cannot bias text-overlap / review themes.
+  const keptPanels = new Set(panelsFromLastPanelTurn)
+  tokens = tokens.filter(
+    (t) =>
+      !(PANEL_TAGS as readonly string[]).includes(t) || keptPanels.has(t),
+  )
 
   return {
     categories,
@@ -520,6 +570,12 @@ function reasonFor(product: Product, intent: ParsedIntent): string {
   if (intent.tags.includes('anc') && product.tags.includes('anc')) {
     parts.push('má ANC / potlačenie hluku')
   }
+  if (intent.tags.includes('oled') && product.tags.includes('oled')) {
+    parts.push('OLED panel')
+  }
+  if (intent.tags.includes('qled') && product.tags.includes('qled')) {
+    parts.push('QLED panel')
+  }
   if (intent.tags.includes('lehky') && product.tags.includes('lehky')) {
     parts.push('ľahký na nosenie')
   }
@@ -612,6 +668,12 @@ function scoreProduct(product: Product, intent: ParsedIntent): number {
   if (intent.tags.includes('anc') && !product.tags.includes('anc')) {
     score -= 10
   }
+  if (intent.tags.includes('oled') && !product.tags.includes('oled')) {
+    score -= 12
+  }
+  if (intent.tags.includes('qled') && !product.tags.includes('qled')) {
+    score -= 10
+  }
 
   for (const brand of intent.brands) {
     if (product.brand.toLowerCase() === brand) score += 24
@@ -682,6 +744,8 @@ function buildRecommendText(intent: ParsedIntent, recs: Recommendation[]): strin
   if (intent.tags.includes('gaming')) useBits.push('hry')
   if (intent.tags.includes('fotenie')) useBits.push('fotenie')
   if (intent.tags.includes('anc')) useBits.push('ANC')
+  if (intent.tags.includes('oled')) useBits.push('OLED')
+  if (intent.tags.includes('qled')) useBits.push('QLED')
   const useBit = useBits.length ? ` (${useBits.join(', ')})` : ''
 
   const top = recs[0]
@@ -733,15 +797,22 @@ export function adviseUser(
 
   let picks = diversify(scored, 3)
 
-  // If user asked for gaming and we have gaming hits, prefer those first
+  // Prefer matching focus tags within the already category-filtered scored set.
+  // Panel focus only when exactly one of oled/qled is set (either-panel keeps mixed tips).
   if (intent.tags.includes('gaming')) {
     const gaming = diversify(
       scored.filter((r) => r.product.tags.includes('gaming')),
       3,
     )
-    if (gaming.length > 0) {
-      picks = gaming
-    }
+    if (gaming.length > 0) picks = gaming
+  }
+  const panelFocus = (['oled', 'qled'] as const).filter((t) => intent.tags.includes(t))
+  if (panelFocus.length === 1) {
+    const focused = diversify(
+      scored.filter((r) => r.product.tags.includes(panelFocus[0])),
+      3,
+    )
+    if (focused.length > 0) picks = focused
   }
 
   // If category+budget yielded nothing, explain — optionally show nearest in-category over budget
