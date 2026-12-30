@@ -115,27 +115,28 @@ export function HomePage() {
       </section>
 
       <section id="technologie" className="how how-tight">
-        <h2>Technológie</h2>
+        <h2>Ako vyberáme produkty</h2>
         <p>
-          Matching cez katalóg parametrov a špecifikácií; pri dostupnom kľúči
-          aj LLM. Odporúčania sú viazané na ukážkový Alza-štýl feed — nie náhodný
-          výber.
+          Porovnávame reálne špecifikácie a parametre produktov z nášho katalógu.
+          Vďaka inteligentnému vyhľadávaniu ti vždy odporučíme len modely, ktoré
+          dávajú zmysel pre tvoje potreby a rozpočet.
         </p>
       </section>
 
       <section id="bezpecnost" className="how how-tight">
-        <h2>Bezpečnosť</h2>
+        <h2>Súkromie a bezpečnosť</h2>
         <p>
-          Bez Google Fonts CDN, affiliate ID len na serveri, rate-limit a limit
-          veľkosti požiadavky na chat API. Lokálne pohyby bez PII.
+          Stránku používaš anonymne – bez zbytočného sledovania a registrácie.
+          Naše odporúčania aj chat bežia bezpečne priamo na našich serveroch.
         </p>
       </section>
 
       <section className="categories" aria-label="Kategórie">
         <h2>Kategórie</h2>
         <p className="categories-lede">
-          SEO landings s návodom, FAQ a chatom — notebooky, telefóny, slúchadlá
-          a ďalšie. Klikni na kategóriu a hneď dostaneš tipy podľa rozpočtu.
+          Notebooky, telefóny, slúchadlá a ďalšie. Vyber si kategóriu, nastav
+          svoj rozpočet a pozri si jednoduchý návod s najčastejšími otázkami aj
+          konkrétnymi tipmi.
         </p>
         <ul className="category-grid">
           {CATEGORY_LANDINGS.map((l) => (
